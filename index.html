@@ -284,6 +284,29 @@ body.blkdrag,body.blkdrag *{cursor:grabbing !important;user-select:none !importa
 .addb.word{background:var(--word-soft);color:var(--word);border-color:var(--word)}
 .addb.expl{background:var(--expl-soft);color:var(--expl);border-color:var(--expl)}
 .addb.med{background:var(--med-bg);color:var(--med-ink);border-color:var(--med-ink)}
+/* 관찰 블록 */
+:root{--obs:#2f5f9e;--obs-soft:#e7eef8;--obs-line:#c4d5ee}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--obs:#8db6ef;--obs-soft:#1c2636;--obs-line:#2f4566}}
+:root[data-theme="dark"]{--obs:#8db6ef;--obs-soft:#1c2636;--obs-line:#2f4566}
+.blk.obs{background:var(--obs-soft);border-color:var(--obs-line)} .blk.obs .lab{color:var(--obs)} .blk.obs .dot{background:var(--obs)}
+.blk.obs .body,.blk.obs .rte:not(:empty){padding-left:var(--ind2)}
+.blk.obs .rte:not(:empty):focus{outline-color:var(--obs)}
+.kinds .obs{background:var(--obs-soft);color:var(--obs)}
+.addb.obs{background:var(--obs-soft);color:var(--obs);border-color:var(--obs)}
+/* 글자 크기 */
+.fs-l{font-size:1.25em}
+.fs-s{font-size:.84em}
+/* 서식 막대 */
+.fmtbar{position:fixed;left:0;top:0;z-index:70;display:flex;align-items:center;gap:2px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-family:var(--f-body);-webkit-user-select:none;user-select:none;touch-action:none}
+.fmtbar button{border:0;background:transparent;color:var(--ink);min-width:34px;height:34px;padding:0 8px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;white-space:nowrap;font-family:inherit}
+.fmtbar button:hover{background:var(--accent-soft)}
+.fmtbar button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.fmtbar .sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+.fmtbar .z1{font-size:12px}.fmtbar .z2{font-size:15px}.fmtbar .z3{font-size:19px}
+.fmtbar .bb{font-weight:800;font-size:16px}
+.fmtbar .hh span{background:var(--hl);color:var(--hl-ink);padding:2px 5px;border-radius:4px;font-size:13px}
+.fmtbar .cc{color:var(--sub);font-size:13px}
+@media (pointer: coarse){.fmtbar button{min-width:40px;height:40px}}
 .hint{font-size:12.5px;color:var(--sub);margin-top:6px}
 
 .empty{border:1px dashed var(--line);border-radius:14px;padding:26px 22px;text-align:center;color:var(--sub);background:var(--paper)}
