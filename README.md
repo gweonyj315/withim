@@ -30,3 +30,11 @@ GitHub Pages(정적 호스팅) + Supabase(로그인 · 데이터베이스 · 실
 ## 배포
 
 저장소 Settings → Pages → Source: `Deploy from a branch`, Branch: `main` / `(root)`.
+
+## 말씀 창의 NIV 등 영어 번역 (API.Bible)
+
+말씀 창은 Supabase Edge Function `bible`(`supabase/functions/bible/index.ts`)을 거쳐 API.Bible에서 본문을 받아 옵니다. API 키는 저장소에 넣지 않고 Supabase 비밀값으로만 둡니다.
+
+1. Supabase 대시보드 → Edge Functions → Secrets 에 `API_BIBLE_KEY` = API.Bible 키
+2. Edge Functions → Deploy a new function → Via Editor, 이름 `bible`, 위 파일 내용 붙여 넣고 배포 (Verify JWT 켜 둠: 로그인한 사용자만 부를 수 있음)
+3. 앱 말씀 창의 번역 탭에 API.Bible에서 고른 저작권 성경(예: NIV)이 나타납니다. API.Bible 규정에 따라 열람 기록(FUMS)을 보고하고 저작권 문구를 표시합니다.

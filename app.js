@@ -2252,18 +2252,30 @@ window.addEventListener("resize",function(){if(FMT&&!FMT.hidden)fmtPos();});
 if(window.visualViewport)visualViewport.addEventListener("resize",function(){if(FMT&&!FMT.hidden)fmtPos();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&FMT&&!FMT.hidden)fmtHide();});
 
-/* ---------- 말씀 보기: 왼쪽 아래 떠 있는 버튼 + 왼쪽 본문 창 (개역한글 본문, 개역개정은 대한성서공회 새 창) ---------- */
-var BP=null,BPCUR=null,BPLAST=null,BPDATA={},bpT=0,BPLASTED=null,BPFAB=null,BPV="krv";try{if(localStorage.getItem("qt-bpver2")==="nkrv")BPV="nkrv";}catch(e){}
+/* ---------- 말씀 보기: 왼쪽 아래 떠 있는 버튼 + 왼쪽 본문 창 (개역한글 본문, 개역개정은 대한성서공회 새 창, NIV 등은 API.Bible) ---------- */
+var BP=null,BPCUR=null,BPLAST=null,BPDATA={},bpT=0,BPLASTED=null,BPFAB=null,BPV="krv",BPAPI=null,BPAPIC={};try{var _bv=localStorage.getItem("qt-bpver2");if(_bv==="nkrv"||/^api:[0-9a-zA-Z-]{6,40}$/.test(_bv||""))BPV=_bv;}catch(e){}
+/* API.Bible: Supabase 함수 bible 을 거쳐 부름 (키는 서버 비밀값) */
+function bpSB(){return window.MN&&MN.sb&&MN.sb.functions?MN.sb:null;}
+function bpApiList(){if(BPAPI)return Promise.resolve(BPAPI);try{var c=JSON.parse(localStorage.getItem("qt-apibibles")||"null");if(c&&Date.now()-c.t<86400000&&Array.isArray(c.b)&&c.b.length){BPAPI=c.b;return Promise.resolve(BPAPI);}}catch(e){}
+  var sb=bpSB();if(!sb)return Promise.resolve([]);
+  return sb.functions.invoke("bible",{body:{action:"bibles"}}).then(function(r){if(r.error||!r.data||!Array.isArray(r.data.bibles)||!r.data.bibles.length)return [];BPAPI=r.data.bibles.slice(0,6);try{localStorage.setItem("qt-apibibles",JSON.stringify({t:Date.now(),b:BPAPI}));}catch(e){}return BPAPI;},function(){return [];});}
+function bpApiChap(bid,chid){var k=bid+"|"+chid;if(!BPAPIC[k]){var sb=bpSB();BPAPIC[k]=(sb?sb.functions.invoke("bible",{body:{action:"chapter",bibleId:bid,chapterId:chid}}):Promise.reject(new Error("no_client"))).then(function(r){if(r.error)throw r.error;if(!r.data||r.data.error)throw new Error(r.data&&r.data.error||"fail");return r.data;});BPAPIC[k].catch(function(){delete BPAPIC[k];});}return BPAPIC[k];}
+function bpParse(t){var out=[],re=/\[(\d+)(?:-\d+)?\]/g,m,last=null;t=String(t||"");while((m=re.exec(t))){if(last)out.push({n:last.n,t:t.slice(last.end,m.index)});last={n:+m[1],end:re.lastIndex};}if(last)out.push({n:last.n,t:t.slice(last.end)});
+  return out.map(function(v){return {n:v.n,t:v.t.replace(/\s+/g," ").trim()};}).filter(function(v){return v.t;});}
+function bpFums(tok){if(!tok)return;try{var did=localStorage.getItem("qt-fums-d");if(!did){did=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("qt-fums-d",did);}if(!window.__bpSid)window.__bpSid=Math.random().toString(36).slice(2);(new Image()).src="https://fums.api.bible/f3?t="+encodeURIComponent(tok)+"&dId="+encodeURIComponent(did)+"&sId="+encodeURIComponent(window.__bpSid);}catch(e){}}
+function bpApiName(){var id=BPV.slice(4),b=(BPAPI||[]).filter(function(x){return x.id===id;})[0];return b?b.abbr:"영어 번역";}
+function bpTabs(){if(!BP)return;var t=BP.querySelector(".bptabs");var h='<button type="button" role="tab" data-bv="krv">개역한글</button><button type="button" role="tab" data-bv="nkrv">개역개정</button>'+(BPAPI||[]).map(function(b){return '<button type="button" role="tab" data-bv="api:'+esc(b.id)+'" title="'+esc(b.name)+'">'+esc(b.abbr)+'</button>';}).join("");
+  if(t.innerHTML!==h)t.innerHTML=h;t.querySelectorAll("[data-bv]").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-bv")===BPV?"true":"false");});}
 function bpLoad(book){if(!BPDATA[book]){BPDATA[book]=fetch("bible/krv/"+book+".json").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});BPDATA[book].catch(function(){delete BPDATA[book];});}return BPDATA[book];}
 function bpRange(ref,defBook){var book=refBook(ref)||defBook;if(!book||!VCOUNT[book]||!BMAP[book])return null;var segs=[];try{segs=refSegs(ref,book);}catch(z){segs=[];}if(!segs.length)return null;
   var c1=segs[0][0],c2=c1;segs.forEach(function(g){if(g[0]<c1)c1=g[0];if(g[0]>c2)c2=g[0];});if(c2-c1>4)c2=c1+4;return {book:book,c1:c1,c2:c2,segs:segs};}
 function bpOK(ref,book){return !!bpRange(ref,book);}
 function bpChapUrl(book,c){return USFM[book]?"https://bible.bskorea.or.kr/bible/NKRV/"+USFM[book]+"."+c:"";}
 function bpBuild(){if(BP)return BP;var d=BP=document.createElement("aside");d.className="bpane";d.id="bpane";d.setAttribute("aria-label","말씀 본문");d.hidden=true;
-  d.innerHTML='<div class="bphead"><div class="bpt"><b id="bp-title"></b><div class="bptabs" role="tablist" aria-label="번역 고르기"><button type="button" role="tab" data-bv="krv">개역한글</button><button type="button" role="tab" data-bv="nkrv">개역개정</button></div></div><div class="bpnav"><button type="button" class="bpbtn" data-bp="prev" aria-label="앞 장" title="앞 장">‹</button><button type="button" class="bpbtn" data-bp="next" aria-label="다음 장" title="다음 장">›</button><button type="button" class="bpbtn" data-bp="close" aria-label="말씀 창 닫기" title="닫기">×</button></div></div>'+
+  d.innerHTML='<div class="bphead"><div class="bpt"><b id="bp-title"></b><div class="bptabs" role="tablist" aria-label="번역 고르기"></div></div><div class="bpnav"><button type="button" class="bpbtn" data-bp="prev" aria-label="앞 장" title="앞 장">‹</button><button type="button" class="bpbtn" data-bp="next" aria-label="다음 장" title="다음 장">›</button><button type="button" class="bpbtn" data-bp="close" aria-label="말씀 창 닫기" title="닫기">×</button></div></div>'+
     '<div class="bpnk" id="bp-nk"><p>대한성서공회 사이트가 다른 사이트 안에 화면을 띄우는 것을 막아 두어서, 개역개정은 새 창으로 열려요.</p><a class="btn primary bpnkbtn" id="bp-nklink" target="_blank" rel="noopener noreferrer"></a><p class="bpnksub">이 창 안에서 바로 읽으려면 개역한글을 고르세요.</p></div>'+
     '<div class="bpbody" id="bp-body" tabindex="-1"></div>';
-  document.body.appendChild(d);
+  document.body.appendChild(d);bpApiList().then(function(){bpTabs();if(BPCUR&&/^api:/.test(BPV))bpShow(BPCUR,false);});
   d.addEventListener("click",function(ev){var v=ev.target.closest("[data-bv]");if(v){BPV=v.getAttribute("data-bv");try{localStorage.setItem("qt-bpver2",BPV);}catch(z){}if(BPCUR)bpShow(BPCUR,false);return;}
     var b=ev.target.closest("[data-bp]");if(!b||b.disabled)return;var a=b.getAttribute("data-bp");if(a==="close")closeBible();else bpStep(a==="next"?1:-1);});
   document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&BP&&!BP.hidden&&BP.contains(document.activeElement)){ev.preventDefault();closeBible();if(BPFAB)BPFAB.focus();}});
@@ -2290,11 +2302,18 @@ function bpFabSync(){if(!BPFAB)return;var on=!!(BP&&!BP.hidden);BPFAB.setAttribu
 function bpShow(x,focus){var d=bpBuild(),bk=BMAP[x.book],unit=x.book==="ps"?"편":"장";BPCUR=x;BPLAST=x;
   d.hidden=false;document.body.classList.add("bp-open");bpFabSync();
   document.getElementById("bp-title").textContent=bk.name+" "+(x.c1===x.c2?x.c1+unit:x.c1+"~"+x.c2+unit);
-  d.querySelectorAll("[data-bv]").forEach(function(b){b.setAttribute("aria-selected",b.getAttribute("data-bv")===BPV?"true":"false");});
+  bpTabs();
   d.querySelector('[data-bp="prev"]').disabled=x.c1<=1;d.querySelector('[data-bp="next"]').disabled=x.c2>=bk.ch;
   var nk=document.getElementById("bp-nk"),body=document.getElementById("bp-body"),useNk=BPV==="nkrv"&&!!x.url;nk.hidden=!useNk;body.hidden=useNk;
   if(useNk){var a=document.getElementById("bp-nklink");a.href=x.url;a.textContent=(x.label||document.getElementById("bp-title").textContent)+" 개역개정으로 열기 ↗";return;}
   body.innerHTML='<p class="bpmsg">본문을 불러오는 중이에요…</p>';
+  if(/^api:/.test(BPV)){var bid=BPV.slice(4),code=USFM[x.book],cs=[];for(var cc=x.c1;cc<=x.c2;cc++)cs.push(cc);var bv=BPV;
+    Promise.all(cs.map(function(c){return bpApiChap(bid,code+"."+c);})).then(function(rs){if(BPCUR!==x||BPV!==bv)return;var h="",cp="";
+      rs.forEach(function(r,i){var c=cs[i];h+='<h3 class="bpch">'+esc(r.reference||(bk.name+" "+c+unit))+'</h3>';bpParse(r.content).forEach(function(v){var hit=x.segs.some(function(g){return g[0]===c&&v.n>=g[1]&&v.n<=g[2];});h+='<p class="bpv'+(hit?' hit':'')+'"><b>'+v.n+'</b>'+esc(v.t)+'</p>';});if(r.copyright)cp=r.copyright;bpFums(r.fumsToken);});
+      body.innerHTML=h+'<p class="bpnote">'+esc(cp||bpApiName())+' · API.Bible 제공. 한글 성경과 절 구분이 조금 다를 수 있어요.</p>';
+      var hit=body.querySelector(".bpv.hit"),pv=hit&&hit.previousElementSibling,tg=pv&&pv.classList.contains("bpch")?pv:hit;body.scrollTop=tg?Math.max(0,tg.offsetTop-12):0;if(focus)try{body.focus({preventScroll:true});}catch(z){}},
+     function(err){if(BPCUR!==x||BPV!==bv)return;var m=String(err&&(err.message||err)||"");body.innerHTML='<p class="bpmsg">'+(/no_key|404|not found|Failed to send/i.test(m)?bpApiName()+' 연결이 아직 준비되지 않았어요. 서버 함수와 API 키 설정을 마치면 여기서 바로 보여요.':'본문을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.')+'</p>';});
+    return;}
   bpLoad(x.book).then(function(chs){if(BPCUR!==x||body.hidden)return;var h="";
     for(var c=x.c1;c<=x.c2;c++){var vs=chs[c-1]||[];h+='<h3 class="bpch">'+esc(bk.name)+' '+c+unit+'</h3>';
       vs.forEach(function(t,i){var v=i+1,hit=x.segs.some(function(g){return g[0]===c&&v>=g[1]&&v<=g[2];});h+='<p class="bpv'+(hit?' hit':'')+'"><b>'+v+'</b>'+esc(t)+'</p>';});}
