@@ -14,6 +14,7 @@ GitHub Pages(정적 호스팅) + Supabase(로그인 · 데이터베이스 · 실
 | `admin.html` | 관리자 페이지 (가입 승인, 사용자·그룹 관리, 사이트 설정, 통계) |
 | `config.js` | Supabase 주소와 공개(publishable) 키 |
 | `vendor/supabase.min.js` | supabase-js 2.45.4 |
+| `bible/krv/*.json` | "말씀 열기" 창에 쓰는 개역한글판 본문, 책마다 한 파일 (장 배열 안에 절 배열). 대한성서공회 개역한글판(1961)은 2011년 말로 저작재산권 보호기간이 끝났어요. 데이터 출처: github.com/thiagobodruk/bible `ko_krv` |
 
 ## 데이터베이스 (Supabase 프로젝트 `malsseum-note`)
 
