@@ -10,8 +10,6 @@ const CORS = {
 const json = (body: unknown, status = 200, cache = "no-store") =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": cache } });
 
-const OPEN = /public\s*domain|creative\s*commons|\bcc[\s-]?by|free\s+to\s+use|no\s+copyright/i;
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const key = Deno.env.get("API_BIBLE_KEY");
@@ -22,14 +20,18 @@ Deno.serve(async (req) => {
 
   try {
     if (p.action === "bibles") {
-      // 키로 쓸 수 있는 성경 가운데 저작권 성경(고른 번역)만 돌려준다
-      const r = await get("/bibles?include-full-details=true");
+      // 고른 번역을 약어로 찾는다 (기본: NIV, NKJV). 예: { action: "bibles", abbr: "NIV,NKJV" }
+      const want = String(p.abbr || "NIV,NKJV").toUpperCase().split(",").map((x) => x.trim()).filter(Boolean);
+      const r = await get("/bibles");
       if (!r.ok) return json({ error: "upstream", status: r.status }, 502);
       const d = (await r.json()).data || [];
-      const list = d
-        .filter((b: any) => !OPEN.test(String(b.copyright || "") + " " + String(b.info || "").slice(0, 400)))
-        .map((b: any) => ({ id: b.id, abbr: b.abbreviationLocal || b.abbreviation, name: b.nameLocal || b.name, lang: b.language?.id || "" }));
-      return json({ bibles: list, total: d.length }, 200, "private, max-age=3600");
+      const ab = (b: any) => String(b.abbreviationLocal || b.abbreviation || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const list: any[] = [];
+      for (const w of want) {
+        const hit = d.filter((b: any) => ab(b) === w.replace(/[^A-Z0-9]/g, "")).sort((x: any, y: any) => (x.language?.id === "eng" ? -1 : 0) - (y.language?.id === "eng" ? -1 : 0))[0];
+        if (hit) list.push({ id: hit.id, abbr: w, name: hit.nameLocal || hit.name, lang: hit.language?.id || "" });
+      }
+      return json({ bibles: list, total: d.length, found: d.map(ab).slice(0, 400) }, 200, "private, max-age=3600");
     }
     if (p.action === "chapter") {
       const bibleId = String(p.bibleId || ""), chapterId = String(p.chapterId || "");
