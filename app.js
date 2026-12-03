@@ -1437,7 +1437,10 @@ function goItem(x){clearQuery();
 /* ---------- 사이드바 ---------- */
 var SB=document.getElementById("sidebar"),SBB=document.getElementById("sbback"),SBT=document.getElementById("sbtoggle");
 function sbOpen(on){SB.classList.toggle("open",on);SBB.hidden=!on;SBT.setAttribute("aria-expanded",on?"true":"false");if(on){var a=SB.querySelector('.sbi[aria-selected="true"]')||SB.querySelector(".sbi");if(a)a.focus();}}
-SBT.addEventListener("click",function(){sbOpen(!SB.classList.contains("open"));});
+/* 넓은 화면: 햄버거 버튼으로 왼쪽 메뉴와 목차 접기/펼치기 (기억해 둠) */
+function sbHide(on,save){document.body.classList.toggle("sb-hide",on);SBT.setAttribute("aria-expanded",on?"false":"true");SBT.setAttribute("aria-label",on?"왼쪽 메뉴 펼치기":"왼쪽 메뉴 접기");SBT.title=on?"왼쪽 메뉴 펼치기":"왼쪽 메뉴 접기";if(save)try{localStorage.setItem("qt-sbhide",on?"1":"0");}catch(e){}}
+(function(){var h=false;try{h=localStorage.getItem("qt-sbhide")==="1";}catch(e){}sbHide(h,false);})();
+SBT.addEventListener("click",function(){sbHide(!document.body.classList.contains("sb-hide"),true);});
 SBB.addEventListener("click",function(){sbOpen(false);});
 document.getElementById("sbclose").addEventListener("click",function(){sbOpen(false);SBT.focus();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&SB.classList.contains("open")){sbOpen(false);SBT.focus();}});

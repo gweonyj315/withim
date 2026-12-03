@@ -307,6 +307,16 @@ body.blkdrag,body.blkdrag *{cursor:grabbing !important;user-select:none !importa
 .fmtbar .hh span{background:var(--hl);color:var(--hl-ink);padding:2px 5px;border-radius:4px;font-size:13px}
 .fmtbar .cc{color:var(--sub);font-size:13px}
 @media (pointer: coarse){.fmtbar button{min-width:40px;height:40px}}
+/* 햄버거로 왼쪽 메뉴 접기 (넓은 화면) */
+@media (min-width:761px){
+  body .sbtoggle{display:inline-flex}
+  body.sb-hide{--sbw:0px}
+  body.sb-hide .sidebar{transform:translateX(-100%);visibility:hidden}
+  body.sb-hide .toc{display:none}
+  body.sb-hide .wrap{grid-template-columns:minmax(0,1fr)}
+  body .sidebar{transition:transform .2s ease,visibility .2s}
+}
+@media (prefers-reduced-motion: reduce){body .sidebar{transition:none}}
 /* 말씀 열기 창 */
 :root{--bpw:min(440px,calc(100vw - var(--sbw) - 16px))}
 .refopen{display:inline-flex;align-items:center;gap:5px;margin:6px 0 0 6px;font-size:13.5px;line-height:1.5;color:var(--paper);background:var(--word);border:1px solid var(--word);border-radius:999px;padding:3px 12px;cursor:pointer;font-family:inherit;vertical-align:top}
@@ -1410,7 +1420,7 @@ html{scrollbar-color:var(--sb-thumb) var(--bg)}
 
 
 <div id="mngate" class="mngate"><div id="mnbox" class="mnbox" role="dialog" aria-modal="true" aria-label="말씀노트 로그인"></div></div>
-<script>window.MN_VERSION="3";</script>
+<script>window.MN_VERSION="4";</script>
 <script src="vendor/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="mn.js?v=3"></script>
