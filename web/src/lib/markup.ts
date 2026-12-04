@@ -1,0 +1,121 @@
+/* 저장 형식 (예전 앱과 같음)
+ *  줄바꿈 \n = 문단, \u2028 = 문단 안 줄바꿈, 줄 앞 "- " = 목록
+ *  **굵게**  ==형광펜==  {+크게+}  {-작게-}  [[노트id|제목]] = 말씀노트 링크
+ *  말씀 블록: 줄 앞 절 번호(1 2 3 … 또는 22:1)로 절이 나뉨
+ */
+export function esc(s: unknown) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+const NREF = () => /\[\[([A-Za-z0-9_-]{2,64})\|([^\]\n|]{0,80})\]\]/g;
+export const nrefPlain = (t: string) => String(t || "").replace(NREF(), "$2");
+export function nrefClean(s: string) { return String(s || "").replace(/[\[\]|*=\n\u2028\u00a0{}+]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "말씀노트"; }
+
+let nrefExists: (id: string) => boolean = () => true;
+export function setNrefResolver(f: (id: string) => boolean) { nrefExists = f; }
+
+function fsHTML(s: string) {
+  return s.replace(/\{\+([^\n]+?)\+\}/g, '<span class="fs-l">$1</span>').replace(/\{-([^\n]+?)-\}/g, '<span class="fs-s">$1</span>');
+}
+function nrefView(h: string) {
+  return h.replace(NREF(), (_, id, lb) => {
+    const gone = !nrefExists(id);
+    return '<a class="nref' + (gone ? " gone" : "") + '" href="#n/' + id + '" data-e="' + id + '">' + lb + "</a>";
+  });
+}
+export function inline(s: string) {
+  return fsHTML(nrefView(esc(s)))
+    .replace(/\*\*([^\n]+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/==([^\n]+?)==/g, '<mark class="hl">$1</mark>')
+    .replace(/\u2028/g, "<br>");
+}
+/** 줄이 나뉘어도 굵게·형광펜이 이어지도록 짝 맞추기 */
+export function balanceParts(parts: string[]) {
+  let b = false, m = false;
+  return parts.map((s) => {
+    const x = (m ? "==" : "") + (b ? "**" : "") + s;
+    let bb = false, mk = false;
+    const re = /\*\*|==/g; let mm;
+    while ((mm = re.exec(x))) { if (mm[0] === "**") bb = !bb; else mk = !mk; }
+    b = bb; m = mk;
+    return x + (bb ? "**" : "") + (mk ? "==" : "");
+  });
+}
+export function rich(body: string) {
+  let out = "";
+  String(body || "").split("\n").forEach((line) => {
+    if (!line.trim()) return;
+    const segs = balanceParts(line.split("\u2028"));
+    out += "<p>" + segs.map((sg) => /^- /.test(sg)
+      ? '<span class="ln li"><span class="vb">•</span>' + inline(sg.slice(2)) + "</span>"
+      : '<span class="ln">' + (inline(sg) || "&nbsp;") + "</span>").join("") + "</p>";
+  });
+  return out;
+}
+const CM = "";
+type Cut = { at: number; end: number; label: string; tok: string };
+export function verseCuts(t: string): Cut[] {
+  const re = /(^|[\s(])(?:(\d{1,3}):)?(\d{1,3})(?:절)?[.)]?(?=[ \t\u00a0\n\u2028]|[^\s\d.,:~\-])/g;
+  const cuts: Cut[] = []; let m, prev: number | null = null;
+  while ((m = re.exec(t))) {
+    const n = +m[3], at = m.index + m[1].length; let k = at - 1;
+    while (k >= 0 && t[k] === CM) k--;
+    const lineStart = k < 0 || t[k] === "\n";
+    if (n < 1) continue;
+    if (prev === null) { if (!lineStart) continue; } else if (n !== prev + 1) continue;
+    cuts.push({ at, end: m.index + m[0].length, label: (m[2] ? m[2] + ":" : "") + n, tok: t.slice(at, m.index + m[0].length) });
+    prev = n;
+  }
+  return cuts;
+}
+export function splitVerses(text: string) {
+  const t = String(text || ""), cuts = verseCuts(t);
+  if (!cuts.length) return null;
+  let pre = t.slice(0, cuts[0].at).trim();
+  const vs = cuts.map((c, i) => ({ n: c.label, t: t.slice(c.end, i + 1 < cuts.length ? cuts[i + 1].at : t.length).trim() }));
+  const bal = balanceParts([pre].concat(vs.map((x) => x.t)));
+  pre = bal[0].replace(/^(\*\*|==)+$/, "");
+  vs.forEach((x, k) => (x.t = bal[k + 1]));
+  return { pre, vs };
+}
+export function verses(text: string) {
+  const v = splitVerses(text);
+  if (!v) return rich(text);
+  let h = '<div class="verses">';
+  if (v.pre) h += '<div class="pre">' + rich(v.pre) + "</div>";
+  v.vs.forEach((x) => {
+    h += '<div class="vs"><span class="vn">' + esc(x.n) + '</span><span class="vt">' +
+      x.t.split("\n").filter((q) => q.trim()).map((q) => '<span class="vp">' + inline(q) + "</span>").join("") + "</span></div>";
+  });
+  return h + "</div>";
+}
+/** 목록·미리보기용 글자만 */
+export function plain(t: string) {
+  return nrefPlain(String(t || "")).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(/(^|\n|\u2028)- /g, "$1").split(/[\n\u2028]+/).map((x) => x.trim()).filter(Boolean).join(" · ");
+}
+/* ---------- 카톡 공유용 글 ---------- */
+export function cpClean(s: string) { return nrefPlain(String(s || "")).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(//g, "").replace(/\u00a0/g, " "); }
+export function cpRich(text: string) {
+  const out: string[] = []; let prevBul = false;
+  String(text || "").split("\n").forEach((line) => {
+    if (!line.trim()) return;
+    let inB = false;
+    const segs = line.split("\u2028").map((sg) => {
+      if (/^- /.test(sg)) { inB = true; return "• " + cpClean(sg.slice(2)).trim(); }
+      const c = cpClean(sg).trim(); return c && inB ? "   " + c : c;
+    }).filter(Boolean);
+    if (!segs.length) return;
+    const bul = /^• /.test(segs[0]);
+    if (out.length) out.push(prevBul && bul ? "\n" : "\n\n");
+    out.push(segs.join("\n"));
+    prevBul = /^• /.test(segs[segs.length - 1]);
+  });
+  return out.join("");
+}
+export function cpVerses(text: string) {
+  let v = null; try { v = splitVerses(text); } catch (e) { /* */ }
+  if (!v) return cpRich(text);
+  const out: string[] = [];
+  if (v.pre && cpClean(v.pre).trim()) out.push(cpRich(v.pre));
+  v.vs.forEach((x) => { const ps = cpClean(x.t).split(/\n|\u2028/).map((q) => q.trim()).filter(Boolean); out.push(x.n + " " + ps.join("\n   ")); });
+  return out.join("\n");
+}
