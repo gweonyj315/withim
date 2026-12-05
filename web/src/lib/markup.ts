@@ -45,9 +45,9 @@ export function rich(body: string) {
   String(body || "").split("\n").forEach((line) => {
     if (!line.trim()) return;
     const segs = balanceParts(line.split("\u2028"));
-    out += "<p>" + segs.map((sg) => /^- /.test(sg)
-      ? '<span class="ln li"><span class="vb">•</span>' + inline(sg.slice(2)) + "</span>"
-      : '<span class="ln">' + (inline(sg) || "&nbsp;") + "</span>").join("") + "</p>";
+    let inB = false; // 목록 줄 다음의 Shift+Enter 줄은 목록 글자에 맞춰 들여씀
+    out += "<p>" + segs.map((sg) => { if (/^- /.test(sg)) { inB = true; return '<span class="ln li"><span class="vb">•</span>' + inline(sg.slice(2)) + "</span>"; }
+      return '<span class="ln' + (inB ? " cont" : "") + '">' + (inline(sg) || "&nbsp;") + "</span>"; }).join("") + "</p>";
   });
   return out;
 }
@@ -95,7 +95,7 @@ export function plain(t: string) {
 /* ---------- 카톡 공유용 글 ---------- */
 export function cpClean(s: string) { return nrefPlain(String(s || "")).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(//g, "").replace(/\u00a0/g, " "); }
 export function cpRich(text: string) {
-  const out: string[] = []; let prevBul = false;
+  const out: string[] = [];
   String(text || "").split("\n").forEach((line) => {
     if (!line.trim()) return;
     let inB = false;
@@ -104,10 +104,9 @@ export function cpRich(text: string) {
       const c = cpClean(sg).trim(); return c && inB ? "   " + c : c;
     }).filter(Boolean);
     if (!segs.length) return;
-    const bul = /^• /.test(segs[0]);
-    if (out.length) out.push(prevBul && bul ? "\n" : "\n\n");
+    // Enter(문단) = 한 줄 띄움, Shift+Enter(문단 안 줄바꿈) = 바로 다음 줄
+    if (out.length) out.push("\n\n");
     out.push(segs.join("\n"));
-    prevBul = /^• /.test(segs[segs.length - 1]);
   });
   return out.join("");
 }

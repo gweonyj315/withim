@@ -732,3 +732,17 @@ body.bp-drag .shell,body.bp-drag .bpfab{transition:none!important}
   .bpgrip{display:none}
   .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab{left:auto;right:16px}
 }
+
+/* ---------- 카드 머리 오른쪽 버튼 ---------- */
+.hacts{display:flex;align-items:center;gap:6px;flex:0 0 auto;align-self:flex-start}
+.hacts .btn.act{animation:fade .15s ease}
+.hacts .chev{margin-top:0}
+@media (max-width:560px){.hacts .btn.act{padding:5px 9px;font-size:0;gap:0}.hacts .btn.act svg{width:16px;height:16px}}
+
+/* ---------- 줄간격: Enter(문단)는 넓게, Shift+Enter(줄바꿈)는 좁게 ---------- */
+.blk .body p,.summary p,.pcap p,.psprev .body p,.cmt p{margin:0 0 .75em;line-height:1.6}
+.blk .body p:last-child,.summary p:last-child,.pcap p:last-child{margin-bottom:0}
+.rte{line-height:1.6}
+.rte p{margin:0 0 .75em}
+.rte p:last-child{margin-bottom:0}
+.ln.cont{padding-left:1.1em}

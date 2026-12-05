@@ -107,20 +107,17 @@ function EntryCard({ e, open, onToggle, query }: { e: Doc; open: boolean; onTogg
           {e.summary && <div className="summary" dangerouslySetInnerHTML={{ __html: hi(rich(e.summary)) }} />}
           {!open && bl.length > 0 && <div className="kinds">{KORDER.filter((k) => cnt[k]).map((k) => <span key={k} className={k}>{KIND[k]} {cnt[k]}</span>)}</div>}
         </div>
-        <span className="chev" aria-hidden="true">{Icon.chev}</span>
+        <span className="hacts">
+          {open && mine && <button type="button" className="btn act sm" onClick={() => ui.setEditing(e.id, true)}>{Icon.edit}편집</button>}
+          {open && <button type="button" className="btn act sm" title="카톡에 붙여 넣기 좋은 글로 복사" onClick={() => copyText(entryText(e), ui.toast, (isSerm(e) ? "설교 기록을" : "QT를") + " 복사했어요. 카톡에 붙여 넣으면 돼요.")}>{Icon.copy}복사</button>}
+          <span className="chev" aria-hidden="true">{Icon.chev}</span>
+        </span>
       </div>
       <div className="qtbody"><div className="in" {...(!open ? { inert: "" as any } : {})}>
         {bl.length ? <div className="blocks">{bl.map((b) => { const k = kindOf(b.type); return (
           <div key={b.id} className={"blk " + k}><div className="lab"><span className="dot" />{KIND[k]}</div>
             <div className="body" dangerouslySetInnerHTML={{ __html: hi(k === "word" ? verses(b.text) : rich(b.text)) }} /></div>); })}</div>
           : <p className="sub" style={{ marginTop: 12 }}>아직 블록이 없습니다.</p>}
-        <div className="qtfoot">
-          {mine && <button className="btn act" onClick={() => ui.setEditing(e.id, true)}>{Icon.edit}편집</button>}
-          {pr && <button className="btn act" onClick={() => ui.showMap(e.ref, refBook(e.ref) || e.book, e.id)}>{Icon.map}공간적 배경</button>}
-          {pr && <button className="btn act" onClick={() => ui.openPane({ ref: e.ref, book: e.book, owner: e.id })}>{Icon.book}말씀 보기</button>}
-          <button className="btn act" title="카톡에 붙여 넣기 좋은 글로 복사" onClick={() => copyText(entryText(e), ui.toast, (isSerm(e) ? "설교 기록을" : "QT를") + " 복사했어요. 카톡에 붙여 넣으면 돼요.")}>{Icon.copy}복사</button>
-          <button className="btn act ghost" onClick={onToggle}>접기</button>
-        </div>
       </div></div>
     </section>);
 }

@@ -87,10 +87,6 @@ function ShareCard({ it, gid, g, isNew, canWrite }: { it: FeedItem; gid: string;
         return <div key={b.id || i} className={"blk " + kk}><div className="lab"><span className="dot" />{isPr ? PKIND[kk] : KIND[kk]}</div><div className="body" dangerouslySetInnerHTML={{ __html: kk === "word" ? verses(b.text) : rich(b.text) }} /></div>; })}</div>
         : <p className="sub" style={{ marginTop: 10 }}>블록에 적은 내용이 없어요.</p>}
       {open && <Comments gid={gid} k={ik} g={g} canWrite={canWrite} focus={focus} />}
-      <div className="qtfoot">
-        {!isPr && pr && <button className="btn act" onClick={() => ui.showMap(e.ref, refBook(e.ref) || e.book)}>{Icon.map}공간적 배경</button>}
-        {!isPr && pr && <button className="btn act" onClick={() => ui.openPane({ ref: e.ref, book: e.book, owner: null })}>{Icon.book}말씀 보기</button>}
-        <button className="btn act ghost" onClick={() => setOpen(false)}>접기</button></div>
     </div></div>
   </section>);
 }

@@ -126,7 +126,12 @@ function PrayerCard({ p, open, onToggle, query, sharedN, onShare }: { p: Doc; op
           {!open && first && <p className="preview">{plain(first.text)}</p>}
           {!open && bl.length > 0 && <div className="kinds">{PORDER.filter((k) => cnt[k]).map((k) => <span key={k} className={k}>{PKIND[k]} {cnt[k]}</span>)}</div>}
         </div>
-        <span className="chev" aria-hidden="true">{Icon.chev}</span>
+        <span className="hacts">
+          {open && <button type="button" className="btn act sm" onClick={() => ui.setEditing(p.id, true)}>{Icon.edit}편집</button>}
+          {open && <button type="button" className="btn act sm" onClick={onShare}>{Icon.share}공유</button>}
+          {open && <button type="button" className="btn act sm" title="카톡에 붙여 넣기 좋은 글로 복사" onClick={() => copyText(prayerText(p), ui.toast, "기도제목을 복사했어요")}>{Icon.copy}복사</button>}
+          <span className="chev" aria-hidden="true">{Icon.chev}</span>
+        </span>
       </div>
       <div className="qtbody"><div className="in" {...(!open ? { inert: "" as any } : {})}>
         {bl.length ? <div className="blocks">{bl.map((b) => { const k = kindOf(b.type);
@@ -135,12 +140,6 @@ function PrayerCard({ p, open, onToggle, query, sharedN, onShare }: { p: Doc; op
           return <div key={b.id} className={"blk " + k}><div className="lab"><span className="dot" />{PKIND[k]}{day && <span className="bday">{day}</span>}</div>
             {String(b.text || "").trim() ? <div className="body" dangerouslySetInnerHTML={{ __html: hi(rich(b.text)) }} /> : <div className="body"><p className="sub" style={{ margin: 0 }}>{p.answered ? "응답을 아직 적지 않았습니다." : "응답을 기다리는 중입니다."}</p></div>}</div>; })}</div>
           : <p className="sub" style={{ marginTop: 12 }}>아직 블록이 없습니다.</p>}
-        <div className="qtfoot">
-          <button className="btn act" onClick={() => ui.setEditing(p.id, true)}>{Icon.edit}편집</button>
-          <button className="btn act" onClick={onShare}>{Icon.share}공유</button>
-          <button className="btn act" title="카톡에 붙여 넣기 좋은 글로 복사" onClick={() => copyText(prayerText(p), ui.toast, "기도제목을 복사했어요")}>{Icon.copy}복사</button>
-          <button className="btn act ghost" onClick={onToggle}>접기</button>
-        </div>
       </div></div>
     </section>);
 }
