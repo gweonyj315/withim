@@ -6,7 +6,6 @@ import { useUI, Icon, today, fmtDate, copyText, ls } from "../ui";
 import RichEditor from "../components/RichEditor";
 const MapView = lazy(() => import("./MapView"));
 import TimeView from "./TimeView";
-import Motto from "../components/Motto";
 
 export const KIND: Record<string, string> = { word: "말씀", obs: "관찰", expl: "해석", serm: "설교", med: "적용" };
 const KORDER = ["word", "obs", "expl", "serm", "med"];
@@ -52,15 +51,16 @@ function ChapterGrid({ list, book, onJump }: { list: Doc[]; book: string; onJump
     const full = !!a && cnt === a.length;
     if (a && cnt) { n++; if (full) done++; }
     let bg: string | undefined;
-    if (a && cnt && !full) { const st: string[] = []; let j = 0; while (j < a.length) { if (!a[j]) { j++; continue; } let k = j; while (k < a.length && a[k]) k++; st.push(`transparent ${(j / a.length * 100).toFixed(1)}%,var(--accent) ${(j / a.length * 100).toFixed(1)}%,var(--accent) ${(k / a.length * 100).toFixed(1)}%,transparent ${(k / a.length * 100).toFixed(1)}%`); j = k; } bg = `linear-gradient(to bottom,${st.join(",")})`; }
+    if (a && cnt && !full) { const st: string[] = []; let j = 0; while (j < a.length) { if (!a[j]) { j++; continue; } let k = j; while (k < a.length && a[k]) k++; st.push(`transparent ${(j / a.length * 100).toFixed(1)}%,var(--accent) ${(j / a.length * 100).toFixed(1)}%,var(--accent) ${(k / a.length * 100).toFixed(1)}%,transparent ${(k / a.length * 100).toFixed(1)}%`); j = k; } bg = `linear-gradient(to right,${st.join(",")})`; }
     const lab = i + unitOf(book) + (nv ? " · " + nv + "절" : "") + (a && cnt ? ` 중 ${cnt}절 묵상${full ? " (다 묵상함)" : ""}` : " · 아직 기록 없음");
     cells.push(a && cnt
-      ? <button key={i} type="button" className={"ch on " + (full ? "full" : "part")} style={bg ? { backgroundImage: bg } : undefined} title={lab} aria-label={lab} onClick={() => onJump(cov.first[i])}>{i}</button>
+      ? <button key={i} type="button" className={"ch on " + (full ? "full" : "part")} title={lab} aria-label={lab} onClick={() => onJump(cov.first[i])}>{i}{bg && <span className="chbar" style={{ backgroundImage: bg }} aria-hidden="true" />}</button>
       : <span key={i} className="ch" title={lab}>{i}</span>);
   }
   return (<div className="chpanel">
     <div className="chhead"><b>장별 현황</b><span className="sub">{bk.ch}{unitOf(book)} 중 <b>{n}</b>{unitOf(book)} 묵상{done ? ` · 다 묵상한 ${unitOf(book)} ${done}개` : ""}</span></div>
     <div className="chaps">{cells}</div>
+    <div className="chleg" aria-hidden="true"><span><i />아직 안 함</span><span><i className="part" />일부 묵상 (아래 막대가 묵상한 절)</span><span><i className="full" />다 묵상함</span></div>
   </div>);
 }
 
@@ -229,19 +229,6 @@ export default function QtView() {
   }
   const bk = BMAP[ui.book];
   return (<div className="qtview">
-    <header className="ph">
-      <div>
-        <div className="eyebrow">말씀노트 · {bk.name}</div>
-        <h1><button className="h1book" onClick={() => setPicker(true)} aria-label={"성경 바꾸기, 지금 " + bk.name}>{bk.name}<span aria-hidden="true">{Icon.chev}</span></button></h1>
-        <Motto k="qt" def="QT와 설교 말씀, 그리고 나의 묵상을 블록으로 쌓아 가는 노트입니다." />
-      </div>
-      <span className="grow" />
-      <div className="seg" role="tablist" aria-label="보기">
-        <button role="tab" aria-selected={ui.qtView === "list"} onClick={() => ui.setQtView("list")}>기록</button>
-        <button role="tab" aria-selected={ui.qtView === "map"} onClick={() => ui.setQtView("map")}>공간적 배경</button>
-        <button role="tab" aria-selected={ui.qtView === "time"} onClick={() => ui.setQtView("time")}>시대적 배경</button>
-      </div>
-    </header>
     {picker && <BookPicker onClose={() => setPicker(false)} />}
     {ui.qtView === "map" ? <Suspense fallback={<div className="empty"><b>지도를 준비하는 중이에요</b>잠시만 기다려 주세요.</div>}><MapView /></Suspense> : ui.qtView === "time" ? <TimeView onPick={() => setPicker(true)} /> : (<>
       <ChapterGrid list={bookList} book={ui.book} onJump={(id) => { ui.setOpenId(id); ui.setFocusEntry(id); }} />

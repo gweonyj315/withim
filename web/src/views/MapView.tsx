@@ -116,6 +116,39 @@ export default function MapView() {
       markers.current.push(new maplibregl.Marker({ element: el, anchor: "left", offset: [-7, 0] }).setLngLat([p.lon!, p.lat!]).addTo(m));
     });
   }, [shown, ready, sel, verseSel, stage]);
+  /* ---- 주변 지역 이름 (이 장에 안 나오는 곳은 흐리게) ---- */
+  const bgMarkers = useRef<maplibregl.Marker[]>([]);
+  const ranked = useMemo(() => (places || []).filter((p) => p.lon != null && p.ko && p.conf >= 300).sort((a, b) => b.n - a.n || b.conf - a.conf), [places]);
+  useEffect(() => {
+    const m = mapR.current; if (!m || !ready || !places) return;
+    const clear = () => { bgMarkers.current.forEach((x) => x.remove()); bgMarkers.current = []; };
+    if (stage !== null) { clear(); return; }
+    const skip = new Set(shown.map((x) => x.p.i));
+    let raf = 0;
+    const draw = () => {
+      clear();
+      const W = m.getContainer().clientWidth, H = m.getContainer().clientHeight, z = m.getZoom();
+      const boxes: [number, number, number, number][] = [];
+      const hit = (b: [number, number, number, number]) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+      // 이 장 장소 자리는 먼저 비워 둠
+      shown.forEach(({ p }) => { const pt = m.project([p.lon!, p.lat!]); const w = placeName(p).length * 14 + 30; boxes.push([pt.x - 10, pt.y - 13, pt.x + w, pt.y + 13]); });
+      const minN = z < 7 ? 25 : z < 8 ? 8 : z < 9 ? 3 : 1; let k = 0;
+      for (const p of ranked) {
+        if (k >= 70) break; if (skip.has(p.i) || p.n < minN) continue;
+        const pt = m.project([p.lon!, p.lat!]); if (pt.x < 4 || pt.y < 8 || pt.x > W - 30 || pt.y > H - 8) continue;
+        const name = placeName(p), b: [number, number, number, number] = [pt.x - 6, pt.y - 10, pt.x + name.length * 12 + 14, pt.y + 10];
+        if (hit(b)) continue; boxes.push(b); k++;
+        const el = document.createElement("button"); el.type = "button"; el.className = "mbg t-" + typeKey(p.type);
+        el.innerHTML = '<span class="bd"></span><span class="bn"></span>'; (el.querySelector(".bn") as HTMLElement).textContent = name;
+        el.setAttribute("aria-label", name + " (이 장에는 나오지 않는 주변 지역)");
+        el.addEventListener("click", (ev) => { ev.stopPropagation(); setSel(p.i); });
+        bgMarkers.current.push(new maplibregl.Marker({ element: el, anchor: "left", offset: [-4, 0] }).setLngLat([p.lon!, p.lat!]).addTo(m));
+      }
+    };
+    const sched = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+    sched(); m.on("moveend", sched);
+    return () => { m.off("moveend", sched); cancelAnimationFrame(raf); clear(); };
+  }, [ready, places, ranked, shown, stage]);
   /* ---- 장소에 맞춰 보기 ---- */
   useEffect(() => {
     const m = mapR.current; if (!m || !ready || stage !== null) return;
@@ -174,11 +207,16 @@ export default function MapView() {
     </div>
     <div className="mapwrap">
       <div className="mapbox" ref={box} onClick={() => setSel(null)} />
+      {stage === null && <div className="maplegend" aria-hidden="true">
+        <span><i className="a" />{verseSel ? verseSel + "절에 나오는 곳" : tg.segs.length ? "본문 구절에 나오는 곳" : "이 장에 나오는 곳"}</span>
+        {(verseSel || tg.segs.length > 0) && <span><i className="b" />같은 장 다른 절</span>}
+        <span><i className="c" />주변 지역</span></div>}
       {tileErr && <p className="maperr">지도 바탕을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. 장소 목록은 아래에서 볼 수 있어요.</p>}
       {selP && <div className="pcard" role="dialog" aria-label={placeName(selP)}>
         <button className="dlg-x" onClick={() => setSel(null)} aria-label="닫기">×</button>
         <b>{placeName(selP)}</b>{selP.ko && <small>{selP.en}</small>}
         <div className="pmeta"><span className="chip">{selP.type || "장소"}</span><span className={"chip c" + (selP.conf >= 700 ? 3 : selP.conf >= 300 ? 2 : 1)}>{confLabel(selP.conf)}</span></div>
+        {selVerses.length === 0 && <p className="pvs">이 장에는 나오지 않는 주변 지역이에요.{selP.n ? " 성경 전체에서 " + selP.n + "번 나와요." : ""}</p>}
         {selVerses.length > 0 && <div className="pvs">{selVerses.slice(0, 4).map((v) => <p key={v}><b>{tg.c}:{v}</b> {krv?.[tg.c - 1]?.[v - 1] || ""}</p>)}</div>}
         <a className="pmore" href={"https://www.openbible.info/geo/ancient/" + selP.id} target="_blank" rel="noopener noreferrer">이 장소 자세히 (OpenBible.info) ↗</a>
       </div>}

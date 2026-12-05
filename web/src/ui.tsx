@@ -61,7 +61,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMode = useCallback((m: Mode) => { setModeS(m); ls.set("qt-mode", m); window.scrollTo({ top: 0 }); }, []);
-  const setQtView = useCallback((v: QtView) => { setQtViewS(v); ls.set("qt-view", v); }, []);
+  const setQtView = useCallback((v: QtView) => { setQtViewS(v); ls.set("qt-view", v); window.scrollTo({ top: 0 }); }, []);
   const setBook = useCallback((b: string) => { setBookS(b); ls.set("qt-book", b); }, []);
   const toggleTheme = useCallback(() => { const n = effTheme() === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", n); ls.set("qt-theme", n); setTheme(n); }, []);
   const toggleSide = useCallback(() => setSb((v) => { ls.set("qt-sbhide", v ? "0" : "1"); return !v; }), []);
