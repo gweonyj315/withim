@@ -691,3 +691,17 @@ span.f{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
   .maplegend{top:auto;bottom:30px;left:8px;right:auto;flex-direction:row;flex-wrap:wrap;gap:4px 10px;font-size:11px;max-width:calc(100% - 16px)}
 }
 @media (max-width:760px){.maplegend{top:8px;bottom:auto;max-width:calc(100% - 70px)}}
+
+/* ---------- 지도 영역 (지파·왕국·나라) ---------- */
+.regbar{flex:1 0 100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.regbar .rl{font-size:12.5px;color:var(--sub);margin-right:2px}
+.rchip{border:1px solid var(--line);background:var(--raise);color:var(--sub);border-radius:999px;padding:3px 11px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.rchip::before{content:"";width:10px;height:10px;border-radius:3px;background:linear-gradient(135deg,#c76b5a 0 33%,#5b8fbf 33% 66%,#6aa36f 66%);opacity:.45;border:1px dashed rgba(0,0,0,.3)}
+.rchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:700}
+.rchip[aria-pressed="true"]::before{opacity:.9}
+.maplibregl-marker.mreg{z-index:0;pointer-events:none}
+.mreg{font-family:var(--f-display);font-size:15px;letter-spacing:.12em;white-space:nowrap;opacity:.85;text-shadow:0 0 3px var(--map-halo,#f6f1e5),0 0 6px var(--map-halo,#f6f1e5),0 0 2px var(--map-halo,#f6f1e5);filter:saturate(1.15) brightness(.8)}
+.mreg.s-nation,.mreg.s-kingdom{font-size:17px}
+:root[data-theme="dark"] .mreg{--map-halo:#15191c;filter:saturate(1.1) brightness(1.25)}
+:root[data-theme="dark"] .mbg .bn{color:#d9d0be;text-shadow:0 0 2px #15191c,0 1px 2px #15191c}
+:root[data-theme="dark"] .mreg{filter:saturate(1.2) brightness(1.45)}

@@ -8,6 +8,7 @@ import { useUI, Icon, today, fmtDate } from "../ui";
 import { mineQT, untitled } from "./QtView";
 import BOOKMAP_RAW from "../data/BOOKMAP.json";
 import P_RAW from "../data/P.json";
+import { REGIONS, SETS, SET_LABEL, regionsGeoJSON, defaultSets, type RegionSet } from "../lib/regions";
 
 type Stage = { id: string; c: [number, number]; rg: string; t: string; p: string[]; r: [string, string, number][]; d: string };
 const BOOKMAP = BOOKMAP_RAW as unknown as Record<string, Stage[]>;
@@ -17,12 +18,15 @@ const PAL = {
   light: { land: "#efe8d8", sand: "#ead9b0", green: "#c9d8b0", water: "#a9c7dc", river: "#6f9fc4", shadow: "#6b5a43", hi: "#fffaf0", accent: "#8a7452", route: "#b0442f" },
   dark: { land: "#1f2428", sand: "#2c2a22", green: "#1f2b22", water: "#132430", river: "#3f7193", shadow: "#000000", hi: "#4a5560", accent: "#2b3238", route: "#ff8a70" },
 };
-function makeStyle(dark: boolean): StyleSpecification {
+const REG_GJ = regionsGeoJSON();
+const setFilter = (sets: RegionSet[]) => ["in", ["get", "set"], ["literal", sets]] as any;
+function makeStyle(dark: boolean, sets: RegionSet[]): StyleSpecification {
   const c = dark ? PAL.dark : PAL.light;
   return {
     version: 8,
     sources: {
       omt: { type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' },
+      regions: { type: "geojson", data: REG_GJ, attribution: "영역: 대략적인 범위" },
       dem: { type: "raster-dem", tiles: ["https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 13, encoding: "terrarium", attribution: "지형: Mapzen/AWS Terrain Tiles" },
     },
     layers: [
@@ -30,8 +34,10 @@ function makeStyle(dark: boolean): StyleSpecification {
       { id: "sand", type: "fill", source: "omt", "source-layer": "landcover", filter: ["==", ["get", "class"], "sand"], paint: { "fill-color": c.sand, "fill-opacity": 0.55 } },
       { id: "green", type: "fill", source: "omt", "source-layer": "landcover", filter: ["in", ["get", "class"], ["literal", ["wood", "grass", "farmland", "wetland"]]], paint: { "fill-color": c.green, "fill-opacity": 0.32 } },
       { id: "hill", type: "hillshade", source: "dem", paint: { "hillshade-exaggeration": dark ? 0.45 : 0.6, "hillshade-shadow-color": c.shadow, "hillshade-highlight-color": c.hi, "hillshade-accent-color": c.accent, "hillshade-illumination-direction": 315 } },
+      { id: "reg-fill", type: "fill", source: "regions", filter: setFilter(sets), paint: { "fill-color": ["get", "color"], "fill-opacity": dark ? 0.2 : 0.17 } },
       { id: "water", type: "fill", source: "omt", "source-layer": "water", paint: { "fill-color": c.water } },
       { id: "river", type: "line", source: "omt", "source-layer": "waterway", filter: ["in", ["get", "class"], ["literal", ["river", "canal"]]], paint: { "line-color": c.river, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.7, 9, 1.6, 12, 3] } },
+      { id: "reg-line", type: "line", source: "regions", filter: setFilter(sets), paint: { "line-color": ["get", "color"], "line-opacity": 0.65, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.8, 9, 1.6], "line-dasharray": [3, 2] } },
     ],
   };
 }
@@ -45,6 +51,10 @@ export default function MapView() {
   const box = useRef<HTMLDivElement>(null); const mapR = useRef<MLMap | null>(null); const markers = useRef<maplibregl.Marker[]>([]);
   const [ready, setReady] = useState(false); // 지도 틀 (핀은 바탕 지도가 늦어도 바로 그림)
   const [styled, setStyled] = useState(false); // 바탕 지도 스타일까지 준비됨
+  const [sets, setSets] = useState<RegionSet[]>(() => defaultSets(ui.book));
+  const setsRef = useRef(sets); setsRef.current = sets;
+  useEffect(() => { setSets(defaultSets(ui.book)); }, [ui.book]);
+  useEffect(() => { const m = mapR.current; if (!m || !styled) return; try { m.setFilter("reg-fill", setFilter(sets)); m.setFilter("reg-line", setFilter(sets)); } catch (e) { /* 스타일 교체 중 */ } }, [sets, styled]);
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [vix, setVix] = useState<Record<string, Record<string, number[]>>>({});
   const [krv, setKrv] = useState<string[][] | null>(null);
@@ -77,7 +87,7 @@ export default function MapView() {
   /* ---- 지도 만들기 ---- */
   useEffect(() => {
     if (!box.current) return;
-    const m = new maplibregl.Map({ container: box.current, style: makeStyle(dark), bounds: HOLY, fitBoundsOptions: { padding: 30 }, attributionControl: false, maxPitch: 70, dragRotate: true, cooperativeGestures: false });
+    const m = new maplibregl.Map({ container: box.current, style: makeStyle(dark, setsRef.current), bounds: HOLY, fitBoundsOptions: { padding: 30 }, attributionControl: false, maxPitch: 70, dragRotate: true, cooperativeGestures: false });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     m.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '장소: <a href="https://www.openbible.info/geo/" target="_blank">OpenBible.info</a> (CC BY 4.0)' }));
@@ -87,7 +97,7 @@ export default function MapView() {
     const ro = new ResizeObserver(() => m.resize()); ro.observe(box.current);
     return () => { ro.disconnect(); m.remove(); mapR.current = null; };
   }, []);
-  useEffect(() => { const m = mapR.current; if (!m || !styled) return; m.setStyle(makeStyle(dark)); m.once("styledata", () => { addRouteLayer(m, dark); drawRoutes(); }); }, [dark]);
+  useEffect(() => { const m = mapR.current; if (!m || !styled) return; m.setStyle(makeStyle(dark, setsRef.current)); m.once("styledata", () => { addRouteLayer(m, dark); drawRoutes(); }); }, [dark]);
   useEffect(() => { const m = mapR.current; if (!m || !ready) return; if (!styled) { if (terrain) m.easeTo({ pitch: 55, duration: 700 }); else m.easeTo({ pitch: 0, bearing: 0, duration: 500 }); return; } if (terrain) { m.setTerrain({ source: "dem", exaggeration: 1.6 }); m.easeTo({ pitch: 55, duration: 700 }); } else { m.setTerrain(null as any); m.easeTo({ pitch: 0, bearing: 0, duration: 500 }); } }, [terrain, ready, styled]);
 
   /* ---- 이 장의 절별 장소 ---- */
@@ -132,6 +142,15 @@ export default function MapView() {
       const hit = (b: [number, number, number, number]) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
       // 이 장 장소 자리는 먼저 비워 둠
       shown.forEach(({ p }) => { const pt = m.project([p.lon!, p.lat!]); const w = placeName(p).length * 14 + 30; boxes.push([pt.x - 10, pt.y - 13, pt.x + w, pt.y + 13]); });
+      // 영역 이름 (지파·나라 등): 크게, 반투명하게
+      REGIONS.forEach((r) => {
+        if (!setsRef.current.includes(r.set) || z < r.minz) return;
+        const pt = m.project(r.label); if (pt.x < 20 || pt.y < 14 || pt.x > W - 20 || pt.y > H - 14) return;
+        const w = r.name.length * (z < 7 ? 13 : 15) + 8, bx: [number, number, number, number] = [pt.x - w / 2, pt.y - 11, pt.x + w / 2, pt.y + 11];
+        if (hit(bx)) return; boxes.push(bx);
+        const el = document.createElement("div"); el.className = "mreg s-" + r.set; el.textContent = r.name; el.style.color = r.color; el.setAttribute("aria-hidden", "true");
+        bgMarkers.current.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(r.label).addTo(m));
+      });
       const minN = z < 7 ? 25 : z < 8 ? 8 : z < 9 ? 3 : 1; let k = 0;
       for (const p of ranked) {
         if (k >= 70) break; if (skip.has(p.i) || p.n < minN) continue;
@@ -148,7 +167,7 @@ export default function MapView() {
     const sched = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
     sched(); m.on("moveend", sched);
     return () => { m.off("moveend", sched); cancelAnimationFrame(raf); clear(); };
-  }, [ready, places, ranked, shown, stage]);
+  }, [ready, places, ranked, shown, stage, sets]);
   /* ---- 장소에 맞춰 보기 ---- */
   useEffect(() => {
     const m = mapR.current; if (!m || !ready || stage !== null) return;
@@ -204,6 +223,10 @@ export default function MapView() {
       <span className="grow" />
       {todayQT && (!entry || entry.id !== todayQT.id) && <button className="btn sm" onClick={() => ui.showMap(todayQT.ref, refBook(todayQT.ref) || todayQT.book, todayQT.id)}>{Icon.pin}오늘 QT 본문</button>}
       <button className={"btn sm" + (terrain ? " primary" : "")} aria-pressed={terrain} onClick={() => setTerrain(!terrain)}>입체 지형</button>
+      <div className="regbar" role="group" aria-label="지도에 칠할 영역">
+        <span className="rl">영역</span>
+        {SETS.map((k) => <button key={k} type="button" className={"rchip r-" + k} aria-pressed={sets.includes(k)} onClick={() => setSets((a) => (a.includes(k) ? a.filter((x) => x !== k) : a.concat([k])))}>{SET_LABEL[k]}</button>)}
+      </div>
     </div>
     <div className="mapwrap">
       <div className="mapbox" ref={box} onClick={() => setSel(null)} />
