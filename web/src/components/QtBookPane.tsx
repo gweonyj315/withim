@@ -4,12 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { sb, DEMO, session, table, useTable, rid, type Doc } from "../lib/db";
+import { sb, DEMO, session, table, useTable, rid, blkId, type Doc } from "../lib/db";
+import { scanDates, readDay } from "../lib/qtbook";
+import { refBook, BMAP } from "../lib/bible";
+import { mineQT } from "../views/QtView";
 import { useUI, Icon } from "../ui";
 import { PaneGrip } from "./PaneGrip";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const BUCKET = "qtbooks";
+const IDXV = 1; // 날짜 색인 형식 (바뀌면 다시 훑음)
 const MAX = 50 * 1024 * 1024;
 type Item = { id: string; title: string; size: number; at: string };
 const pathOf = (id: string) => session.me + "/" + id + ".pdf";
@@ -38,12 +42,6 @@ async function openDoc(id: string): Promise<PDFDocumentProxy> {
   return p;
 }
 
-/* 오늘 날짜가 적힌 쪽 찾기: "12월 10일", "12.10 (수)", "12/10" 같은 꼴 */
-function todayRegs() {
-  const d = new Date(), M = d.getMonth() + 1, D = d.getDate(), W = "일월화수목금토"[d.getDay()];
-  return [new RegExp("(^|[^0-9])" + M + "\\s*월\\s*" + D + "\\s*일"), new RegExp("(^|[^0-9.])0?" + M + "\\s*[./]\\s*0?" + D + "\\s*\\(?\\s*" + W + "(요일)?(\\)|\\s|$)")];
-}
-
 export default function QtBookPane() {
   const ui = useUI(); const meta = useTable("user_meta");
   const md = meta.find((x) => x.id === "qtbooks") || ({} as Doc);
@@ -53,7 +51,7 @@ export default function QtBookPane() {
   const [manage, setManage] = useState(false);
   const [busy, setBusy] = useState(""); const fi = useRef<HTMLInputElement>(null);
 
-  const saveMeta = (patch: Partial<Doc>) => { const m = meta.find((x) => x.id === "qtbooks") || ({} as Doc); return table("user_meta").set("qtbooks", { items: m.items || [], last: m.last || {}, cur: m.cur || "", ...patch, updatedAt: new Date().toISOString() }); };
+  const saveMeta = (patch: Partial<Doc>) => { const m = meta.find((x) => x.id === "qtbooks") || ({} as Doc); return table("user_meta").set("qtbooks", { items: m.items || [], last: m.last || {}, cur: m.cur || "", idx: m.idx || {}, ...patch, updatedAt: new Date().toISOString() }); };
 
   async function upload(f?: File) {
     if (!f) return;
@@ -74,8 +72,8 @@ export default function QtBookPane() {
     try {
       if (DEMO || !sb) demoFiles.delete(it.id); else { const r = await sb.storage.from(BUCKET).remove([pathOf(it.id)]); if (r.error) throw r.error; }
       docCache.delete(it.id);
-      const rest = items.filter((x) => x.id !== it.id); const last = { ...(md.last || {}) }; delete last[it.id];
-      await saveMeta({ items: rest, last, cur: rest[0]?.id || "" }); setCur(rest[0]?.id || null); ui.toast("「" + it.title + "」을 지웠어요.");
+      const rest = items.filter((x) => x.id !== it.id); const last = { ...(md.last || {}) }; delete last[it.id]; const idx = { ...(md.idx || {}) }; delete idx[it.id];
+      await saveMeta({ items: rest, last, idx, cur: rest[0]?.id || "" }); setCur(rest[0]?.id || null); ui.toast("「" + it.title + "」을 지웠어요.");
     } catch (e: any) { ui.toast("지우지 못했어요: " + (e?.message || "")); }
   }
   function rename(it: Item, t: string) { const v = t.trim(); if (!v || v === it.title) return; saveMeta({ items: items.map((x) => (x.id === it.id ? { ...x, title: v } : x)) }); }
@@ -105,7 +103,9 @@ export default function QtBookPane() {
           <button type="button" className="btn primary" onClick={() => fi.current?.click()}>{Icon.plus}PDF 올리기</button>
           {items.length > 0 && <ul className="qblist">{items.map((x) => <QbRow key={x.id} it={x} on={x.id === cur} onRename={(t) => rename(x, t)} onDelete={() => remove(x)} onOpen={() => { pick(x.id); setManage(false); }} />)}</ul>}
         </div>)
-      : it ? <PdfView key={it.id} it={it} startPage={(md.last || {})[it.id] || 1} onPage={(n) => { try { localStorage.setItem("qb-last-" + it.id, String(n)); } catch (e) { /* */ } saveLast(it.id, n); }} /> : null}
+      : it ? <PdfView key={it.id} it={it} startPage={(md.last || {})[it.id] || 1} onPage={(n) => { try { localStorage.setItem("qb-last-" + it.id, String(n)); } catch (e) { /* */ } saveLast(it.id, n); }}
+          index={md.idx && md.idx[it.id] && md.idx[it.id].v === IDXV ? md.idx[it.id].d : null}
+          onIndex={(d) => { const m = meta.find((x) => x.id === "qtbooks") || ({} as Doc); saveMeta({ idx: { ...(m.idx || {}), [it.id]: { v: IDXV, d } } }).catch(() => {}); }} /> : null}
   </aside>);
 
   function saveLast(id: string, n: number) {
@@ -126,35 +126,71 @@ function QbRow({ it, on, onRename, onDelete, onOpen }: { it: Item; on: boolean; 
 }
 
 /* ---------- PDF 보기 ---------- */
-function PdfView({ it, startPage, onPage }: { it: Item; startPage: number; onPage: (n: number) => void }) {
-  const ui = useUI();
+const WDN = "일월화수목금토";
+const mdLabel = (iso: string) => { const d = new Date(iso + "T00:00:00"); return d.getDate() + "일 (" + WDN[d.getDay()] + ")"; };
+const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+
+function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPage: number; onPage: (n: number) => void; index: Record<string, number> | null; onIndex: (d: Record<string, number>) => void }) {
+  const ui = useUI(); const entries = useTable("entries");
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null); const [err, setErr] = useState("");
   const [ratio, setRatio] = useState(1.414); // 세로/가로
   const [zoom, setZoom] = useState(() => { const z = parseFloat(localStorage.getItem("qb-zoom") || ""); return z > 0.4 && z < 4 ? z : 1; });
   const [page, setPage] = useState(1); const [width, setWidth] = useState(0);
-  const [todayPg, setTodayPg] = useState<number | null>(null);
-  const box = useRef<HTMLDivElement>(null); const touched = useRef(false);
+  const [dates, setDates] = useState<Record<string, number> | null>(index);
+  const [scan, setScan] = useState(""); const [making, setMaking] = useState(false);
+  const box = useRef<HTMLDivElement>(null); const touched = useRef(false); const opened = useRef(false);
   const rendered = useRef(new Map<number, { task: RenderTask | null; w: number }>());
 
   useEffect(() => { let alive = true; setErr(""); openDoc(it.id).then(async (d) => { if (!alive) return; const p1 = await d.getPage(1); const vp = p1.getViewport({ scale: 1 }); setRatio(vp.height / vp.width); setDoc(d); }, (e) => alive && setErr(e?.message || "파일을 열지 못했어요.")); return () => { alive = false; }; }, [it.id]);
-  // 창 너비 따라가기
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setWidth(el.clientWidth)); ro.observe(el); setWidth(el.clientWidth); return () => ro.disconnect(); }, [doc]);
   const pw = Math.max(200, (width - 24) * zoom), ph = pw * ratio;
-  // 처음 열 때: 마지막으로 보던 쪽
-  useEffect(() => { if (!doc || !box.current || !width) return; const n = Math.min(doc.numPages, Math.max(1, parseInt(localStorage.getItem("qb-last-" + it.id) || "") || startPage)); if (n > 1) jump(n, false); }, [doc, !!width]);
-  // 오늘 날짜 쪽 찾기 (글자가 있는 PDF만)
+
+  // 날짜 색인: 저장된 게 없으면 한 번 훑어서 저장
   useEffect(() => {
-    if (!doc) return; let alive = true; const regs = todayRegs();
-    (async () => {
-      const n = Math.min(doc.numPages, 500);
-      for (let i = 1; i <= n && alive; i++) {
-        try { const tc = await (await doc.getPage(i)).getTextContent(); const s = tc.items.map((x: any) => x.str || "").join(" "); if (regs.some((r) => r.test(s))) { if (!alive) return; setTodayPg(i); if (!touched.current) { jump(i, false); ui.toast("오늘 날짜가 있는 " + i + "쪽을 열었어요."); } return; } } catch (e) { /* */ }
-        if (i % 20 === 0) await new Promise((r) => setTimeout(r, 0));
-      }
-    })();
+    if (!doc || dates) return; let alive = true; setScan("날짜를 찾는 중…");
+    scanDates(doc, (i, n) => alive && setScan("날짜를 찾는 중… " + Math.round((i / n) * 100) + "%"), () => alive).then((d) => { if (!alive) return; setDates(d); setScan(""); if (Object.keys(d).length) onIndex(d); });
     return () => { alive = false; };
   }, [doc]);
-  function jump(n: number, smooth = true) { const el = box.current, pg = el?.querySelector('[data-pg="' + n + '"]') as HTMLElement | null; if (el && pg) el.scrollTo({ top: pg.offsetTop - 8, behavior: smooth ? "smooth" : "auto" }); }
+  const keys = useMemo(() => Object.keys(dates || {}).sort(), [dates]);
+  // 처음 열 때: 오늘 쪽이 있으면 오늘, 없으면 마지막으로 보던 쪽
+  useEffect(() => {
+    if (!doc || !box.current || !width || opened.current || touched.current) return;
+    if (dates === null && !index) { const n = lastPage(); if (n > 1) jump(n, false); return; }
+    opened.current = true;
+    const t = dates && dates[todayIso()];
+    if (t) { jump(t, false); return; }
+    const n = lastPage(); if (n > 1) jump(n, false);
+  }, [doc, !!width, dates]);
+  function lastPage() { return Math.min(doc?.numPages || 1, Math.max(1, parseInt(localStorage.getItem("qb-last-" + it.id) || "") || startPage)); }
+  function jump(n: number, smooth = true) { const el = box.current, pg = el?.querySelector('[data-pg="' + n + '"]') as HTMLElement | null; if (el && pg) el.scrollTo({ top: pg.offsetTop - 8, behavior: smooth ? "smooth" : "auto" }); if (!smooth) { setPage(n); onPage(n); } }
+  // 지금 펼친 쪽의 날짜 (그날 첫 쪽이나 바로 다음 쪽)
+  const curDate = useMemo<string | null>(() => { let best = "", bp = -1; keys.forEach((k) => { const p = dates![k]; if (p <= page && p > bp) { bp = p; best = k; } }); return best && page - bp <= 1 ? best : null; }, [keys, page]);
+  const months = useMemo(() => Array.from(new Set(keys.map((k) => k.slice(0, 7)))), [keys]);
+  const [selM, setSelM] = useState(""); useEffect(() => { if (curDate) setSelM(curDate.slice(0, 7)); else if (!selM && months.length) setSelM(months[0]); }, [curDate, months.length]);
+  const daysOf = keys.filter((k) => k.slice(0, 7) === selM);
+  function goDate(k: string) { touched.current = true; if (dates && dates[k]) jump(dates[k]); }
+  function goToday() {
+    touched.current = true; const t = todayIso();
+    if (dates && dates[t]) { jump(dates[t]); return; }
+    const prev = keys.filter((k) => k <= t).pop();
+    if (prev && Date.parse(t) - Date.parse(prev) < 3 * 86400000) { jump(dates![prev]); ui.toast("오늘은 QT 본문이 없는 날이라 가장 가까운 " + mdLabel(prev).replace(/ .*/, "") + " 쪽을 열었어요."); return; }
+    ui.toast(keys.length ? "이 책에는 오늘 날짜가 없어요. 다른 호를 골라 보세요." : "이 PDF에서 날짜를 찾지 못했어요.");
+  }
+  async function makeBlock() {
+    if (!doc || !curDate || !dates) return; setMaking(true);
+    try {
+      const r = await readDay(doc, dates[curDate]); if (!r) { ui.toast("이 쪽에서 QT 내용을 읽지 못했어요."); return; }
+      const book = refBook(r.ref) || ui.book; const me = session.me;
+      const dup = entries.find((e) => mineQT(e) && e.kind !== "sermon" && e.date === r.date && (e.ref === r.ref || (r.title && e.title === r.title)));
+      const go = (id: string) => { ui.setMode("qt"); if (book && BMAP[book]) ui.setBook(book); ui.setQtView("list"); ui.setOpenId(id); ui.setEditing(id, true); setTimeout(() => ui.setFocusEntry(id), 80); };
+      if (dup) { go(dup.id); ui.toast("이 날짜의 QT가 이미 있어서 그걸 열었어요."); return; }
+      const id = rid(20), now = new Date().toISOString();
+      const obs = r.questions.map((q) => "**" + q.replace(/\*\*/g, "") + "**").join("\n");
+      await table("entries").set(id, { uid: me, kind: "qt", preacher: "", service: "", book, title: r.title, date: r.date, ref: r.ref, summary: "", blocks: obs ? [{ id: blkId(), type: "obs", text: obs }] : [], createdAt: now, updatedAt: now });
+      go(id); ui.toast(mdLabel(r.date).replace(/ .*/, "") + " QT를 만들었어요" + (r.questions.length ? " (질문 " + r.questions.length + "개)" : "") + ".");
+    } catch (e: any) { ui.toast("만들지 못했어요: " + (e?.message || "")); }
+    finally { setMaking(false); }
+  }
   // 보이는 쪽만 그리기
   useEffect(() => {
     const el = box.current; if (!doc || !el || !width) return;
@@ -171,7 +207,6 @@ function PdfView({ it, startPage, onPage }: { it: Item; startPage: number; onPag
     el.querySelectorAll("[data-pg]").forEach((x) => io.observe(x));
     return () => io.disconnect();
   }, [doc, pw]);
-  // 멀리 있는 쪽은 지워서 메모리 아끼기 + 지금 쪽 계산
   function onScroll() {
     const el = box.current; if (!el || !doc) return;
     const mid = el.scrollTop + el.clientHeight * 0.35; let n = 1;
@@ -185,12 +220,23 @@ function PdfView({ it, startPage, onPage }: { it: Item; startPage: number; onPag
   if (!doc) return <div className="qbempty"><div className="qbspin" aria-hidden="true" /><p>QT책을 여는 중이에요…</p></div>;
   const N = doc.numPages;
   return (<>
+    <div className="qbdate">
+      {keys.length > 0 ? <>
+        <select aria-label="월" value={selM} onChange={(e) => { setSelM(e.target.value); const f = keys.find((k) => k.startsWith(e.target.value)); if (f) goDate(f); }}>{months.map((m) => <option key={m} value={m}>{+m.slice(5)}월</option>)}</select>
+        <select aria-label="일" value={curDate && curDate.startsWith(selM) ? curDate : ""} onChange={(e) => e.target.value && goDate(e.target.value)}>
+          {!(curDate && curDate.startsWith(selM)) && <option value="">날짜</option>}
+          {daysOf.map((k) => <option key={k} value={k}>{mdLabel(k)}</option>)}</select>
+        <button type="button" className="btn sm" onClick={goToday}>오늘</button>
+        <span className="grow" />
+        <button type="button" className="btn sm primary" disabled={!curDate || making} title={curDate ? mdLabel(curDate) + " QT 블록 만들기" : "날짜가 있는 쪽을 펼치면 만들 수 있어요"} onClick={makeBlock}>{Icon.plus}{making ? "만드는 중…" : "블록 생성"}</button>
+      </> : <span className="qbscan">{scan || "이 PDF에서 날짜를 찾지 못했어요. 쪽 번호로 이동해 주세요."}</span>}
+    </div>
     <div className="qbbar">
       <button type="button" className="bpbtn" aria-label="앞쪽" disabled={page <= 1} onClick={() => { touched.current = true; jump(page - 1); }}>‹</button>
-      <label className="qbpg"><input type="number" min={1} max={N} value={page} aria-label="쪽 번호" onChange={(e) => { const n = Math.max(1, Math.min(N, +e.target.value || 1)); touched.current = true; setPage(n); jump(n, false); }} /> / {N}</label>
+      <label className="qbpg"><input type="number" min={1} max={N} value={page} aria-label="쪽 번호" onChange={(e) => { const n = Math.max(1, Math.min(N, +e.target.value || 1)); touched.current = true; jump(n, false); }} /> / {N}</label>
       <button type="button" className="bpbtn" aria-label="다음 쪽" disabled={page >= N} onClick={() => { touched.current = true; jump(page + 1); }}>›</button>
       <span className="grow" />
-      {todayPg && <button type="button" className="btn sm primary" onClick={() => { touched.current = true; jump(todayPg); }}>오늘 ({todayPg}쪽)</button>}
+      {scan && keys.length > 0 && <span className="qbscan">{scan}</span>}
       <button type="button" className="bpbtn" aria-label="작게" onClick={() => setZ(zoom - 0.2)}>−</button>
       <button type="button" className="qbzoom" title="화면 폭에 맞추기" onClick={() => setZ(1)}>{Math.round(zoom * 100)}%</button>
       <button type="button" className="bpbtn" aria-label="크게" onClick={() => setZ(zoom + 0.2)}>+</button>
