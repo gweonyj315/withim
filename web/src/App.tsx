@@ -15,6 +15,7 @@ const Settings = lazy(() => import("./views/Settings"));
 const QtBookPane = lazy(() => import("./components/QtBookPane"));
 import { QtBookFab } from "./components/QtBookFab";
 import "./components/PaneGrip";
+import { installRegionZoom } from "./lib/zoom";
 
 const MODES: [Mode, string, JSX.Element][] = [["qt", "말씀노트", Icon.book], ["pray", "기도노트", Icon.pray], ["cal", "달력", Icon.cal], ["share", "나눔", Icon.share]];
 
@@ -23,6 +24,7 @@ function Shell() {
   const entries = useTable("entries");
   const [picker, setPicker] = useState(false);
   const badge = useShareData().badge;
+  useEffect(() => { installRegionZoom(); }, []);
   useEffect(() => { setNrefResolver((id) => entries.some((e) => e.id === id)); }, [entries]);
   // 말씀 창이 열려 있으면 펼친 기록의 본문으로 따라감
   useEffect(() => { if (!ui.paneOpen || !ui.openId) return; const e = entries.find((x) => x.id === ui.openId); if (e && refRange(e.ref, e.book) && ui.pane?.owner !== e.id) ui.openPane({ ref: e.ref, book: e.book, owner: e.id }); }, [ui.openId]);

@@ -48,6 +48,15 @@ export async function scanDates(doc: PDFDocumentProxy, onProgress?: (i: number, 
     try { const { W, H, items } = await itemsOf(doc, n); const h = headOf(W, H, items); if (h && !out[h.date]) out[h.date] = n; } catch (e) { /* 이 쪽은 건너뜀 */ }
     if (n % 12 === 0) { onProgress?.(n, doc.numPages); await new Promise((r) => setTimeout(r, 0)); }
   }
+  // 다른 꼴의 QT책: "12월 10일" 같은 글자로 다시 찾기
+  if (!Object.keys(out).length) {
+    for (let n = 1; n <= doc.numPages && alive(); n++) {
+      try { const { items } = await itemsOf(doc, n); const t = items.sort((a, b) => b.y - a.y || a.x - b.x).map((i) => i.str).join(" ");
+        const m = /(^|[^0-9])(1[0-2]|0?[1-9])\s*월\s*([12][0-9]|3[01]|0?[1-9])\s*일\s*\(?\s*(월|화|수|목|금|토|주일|일)?/.exec(t);
+        if (m) { const wd = m[4] === "일" ? "주일" : m[4] || null; const y = pickYear(+m[2], +m[3], wd) || pickYear(+m[2], +m[3], null); if (y) { const k = iso(y, +m[2], +m[3]); if (!out[k]) out[k] = n; } } } catch (e) { /* */ }
+      if (n % 12 === 0) { onProgress?.(n, doc.numPages); await new Promise((r) => setTimeout(r, 0)); }
+    }
+  }
   // 책 기간(보통 두 달)에서 동떨어진 날짜는 버림 (안내 쪽의 날짜 등)
   const ks = Object.keys(out).sort(); if (ks.length > 4) { const mid = Date.parse(ks[Math.floor(ks.length / 2)]); ks.forEach((k) => { if (Math.abs(Date.parse(k) - mid) > 100 * 86400000) delete out[k]; }); }
   return out;

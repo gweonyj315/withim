@@ -8,6 +8,7 @@ import { sb, DEMO, session, table, useTable, rid, blkId, type Doc } from "../lib
 import { scanDates, readDay } from "../lib/qtbook";
 import { refBook, BMAP } from "../lib/bible";
 import { mineQT } from "../views/QtView";
+import { onZoom, zoomBadge } from "../lib/zoom";
 import { useUI, Icon } from "../ui";
 import { PaneGrip } from "./PaneGrip";
 
@@ -214,7 +215,16 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
     if (n !== page) { setPage(n); onPage(n); }
     rendered.current.forEach((v, k) => { if (Math.abs(k - n) > 8) { v.task?.cancel(); el.querySelector('[data-pg="' + k + '"] canvas')?.remove(); rendered.current.delete(k); } });
   }
-  function setZ(z: number) { const nz = Math.max(0.5, Math.min(3, Math.round(z * 10) / 10)); const keep = page; setZoom(nz); try { localStorage.setItem("qb-zoom", String(nz)); } catch (e) { /* */ } rendered.current.forEach((v) => v.task?.cancel()); rendered.current.clear(); setTimeout(() => jump(keep, false), 30); }
+  /* 확대: 버튼은 창 가운데, Ctrl+휠은 마우스 자리를 기준으로 */
+  const zoomRef = useRef(zoom); zoomRef.current = zoom;
+  function setZ(z: number, at?: { x: number; y: number }) {
+    const el = box.current; const z1 = zoomRef.current, nz = Math.max(0.5, Math.min(3, Math.round(z * 100) / 100)); if (!el || nz === z1) return;
+    const r = el.getBoundingClientRect(), x = at ? at.x - r.left : el.clientWidth / 2, y = at ? at.y - r.top : el.clientHeight / 2;
+    const sx = el.scrollLeft, sy = el.scrollTop, k = nz / z1;
+    zoomRef.current = nz; setZoom(nz); try { localStorage.setItem("qb-zoom", String(nz)); } catch (e) { /* */ }
+    requestAnimationFrame(() => { el.scrollTop = Math.max(0, (sy + y) * k - y); el.scrollLeft = Math.max(0, (sx + x) * k - x); });
+  }
+  useEffect(() => onZoom((ev) => { if (ev.region !== "qb") return; touched.current = true; setZ(ev.k == null ? 1 : zoomRef.current * ev.k, { x: ev.x, y: ev.y }); zoomBadge("QT책 " + Math.round((ev.k == null ? 1 : Math.max(0.5, Math.min(3, zoomRef.current))) * 100) + "%", ev.x, ev.y); }), []);
 
   if (err) return <div className="qbempty"><p><b>파일을 열지 못했어요</b><br />{err}</p></div>;
   if (!doc) return <div className="qbempty"><div className="qbspin" aria-hidden="true" /><p>QT책을 여는 중이에요…</p></div>;
@@ -231,6 +241,9 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
         <button type="button" className="btn sm primary" disabled={!curDate || making} title={curDate ? mdLabel(curDate) + " QT 블록 만들기" : "날짜가 있는 쪽을 펼치면 만들 수 있어요"} onClick={makeBlock}>{Icon.plus}{making ? "만드는 중…" : "블록 생성"}</button>
       </> : <span className="qbscan">{scan || "이 PDF에서 날짜를 찾지 못했어요. 쪽 번호로 이동해 주세요."}</span>}
     </div>
+    <div className="qbbody" ref={box} tabIndex={0} onScroll={onScroll} onWheel={() => (touched.current = true)} onTouchStart={() => (touched.current = true)}>
+      {Array.from({ length: N }, (_, i) => <div key={i} className="qbpage" data-pg={i + 1} style={{ width: pw, height: ph }} aria-label={i + 1 + "쪽"} />)}
+    </div>
     <div className="qbbar">
       <button type="button" className="bpbtn" aria-label="앞쪽" disabled={page <= 1} onClick={() => { touched.current = true; jump(page - 1); }}>‹</button>
       <label className="qbpg"><input type="number" min={1} max={N} value={page} aria-label="쪽 번호" onChange={(e) => { const n = Math.max(1, Math.min(N, +e.target.value || 1)); touched.current = true; jump(n, false); }} /> / {N}</label>
@@ -240,9 +253,6 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
       <button type="button" className="bpbtn" aria-label="작게" onClick={() => setZ(zoom - 0.2)}>−</button>
       <button type="button" className="qbzoom" title="화면 폭에 맞추기" onClick={() => setZ(1)}>{Math.round(zoom * 100)}%</button>
       <button type="button" className="bpbtn" aria-label="크게" onClick={() => setZ(zoom + 0.2)}>+</button>
-    </div>
-    <div className="qbbody" ref={box} tabIndex={0} onScroll={onScroll} onWheel={() => (touched.current = true)} onTouchStart={() => (touched.current = true)}>
-      {Array.from({ length: N }, (_, i) => <div key={i} className="qbpage" data-pg={i + 1} style={{ width: pw, height: ph }} aria-label={i + 1 + "쪽"} />)}
     </div>
   </>);
 }
