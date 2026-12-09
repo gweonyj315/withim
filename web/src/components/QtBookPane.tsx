@@ -5,7 +5,7 @@ import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { sb, DEMO, session, table, useTable, rid, blkId, type Doc } from "../lib/db";
-import { scanDates, readDay } from "../lib/qtbook";
+import { scanDates, readDay, type DateIndex } from "../lib/qtbook";
 import { refBook, BMAP } from "../lib/bible";
 import { mineQT } from "../views/QtView";
 import { onZoom, zoomBadge } from "../lib/zoom";
@@ -14,7 +14,7 @@ import { PaneGrip } from "./PaneGrip";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const BUCKET = "qtbooks";
-const IDXV = 1; // 날짜 색인 형식 (바뀌면 다시 훑음)
+const IDXV = 2; // 날짜 색인 형식 (바뀌면 다시 훑음): d 본문 쪽, c 해석 쪽
 const MAX = 50 * 1024 * 1024;
 type Item = { id: string; title: string; size: number; at: string };
 const pathOf = (id: string) => session.me + "/" + id + ".pdf";
@@ -105,8 +105,8 @@ export default function QtBookPane() {
           {items.length > 0 && <ul className="qblist">{items.map((x) => <QbRow key={x.id} it={x} on={x.id === cur} onRename={(t) => rename(x, t)} onDelete={() => remove(x)} onOpen={() => { pick(x.id); setManage(false); }} />)}</ul>}
         </div>)
       : it ? <PdfView key={it.id} it={it} startPage={(md.last || {})[it.id] || 1} onPage={(n) => { try { localStorage.setItem("qb-last-" + it.id, String(n)); } catch (e) { /* */ } saveLast(it.id, n); }}
-          index={md.idx && md.idx[it.id] && md.idx[it.id].v === IDXV ? md.idx[it.id].d : null}
-          onIndex={(d) => { const m = meta.find((x) => x.id === "qtbooks") || ({} as Doc); saveMeta({ idx: { ...(m.idx || {}), [it.id]: { v: IDXV, d } } }).catch(() => {}); }} /> : null}
+          index={md.idx && md.idx[it.id] && md.idx[it.id].v === IDXV ? { d: md.idx[it.id].d || {}, c: md.idx[it.id].c || {} } : null}
+          onIndex={(x) => { const m = meta.find((y) => y.id === "qtbooks") || ({} as Doc); saveMeta({ idx: { ...(m.idx || {}), [it.id]: { v: IDXV, d: x.d, c: x.c } } }).catch(() => {}); }} /> : null}
   </aside>);
 
   function saveLast(id: string, n: number) {
@@ -131,13 +131,16 @@ const WDN = "일월화수목금토";
 const mdLabel = (iso: string) => { const d = new Date(iso + "T00:00:00"); return d.getDate() + "일 (" + WDN[d.getDay()] + ")"; };
 const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
-function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPage: number; onPage: (n: number) => void; index: Record<string, number> | null; onIndex: (d: Record<string, number>) => void }) {
+function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPage: number; onPage: (n: number) => void; index: DateIndex | null; onIndex: (d: DateIndex) => void }) {
   const ui = useUI(); const entries = useTable("entries");
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null); const [err, setErr] = useState("");
   const [ratio, setRatio] = useState(1.414); // 세로/가로
   const [zoom, setZoom] = useState(() => { const z = parseFloat(localStorage.getItem("qb-zoom") || ""); return z > 0.4 && z < 4 ? z : 1; });
   const [page, setPage] = useState(1); const [width, setWidth] = useState(0);
-  const [dates, setDates] = useState<Record<string, number> | null>(index);
+  const [idx, setIdx] = useState<DateIndex | null>(index);
+  const dates = idx ? idx.d : null, cmts = idx ? idx.c : {};
+  const [pos, setPos] = useState(1); // 지금 보는 위치(쪽 + 쪽 안의 비율)
+  const [lastDate, setLastDate] = useState<string | null>(null);
   const [scan, setScan] = useState(""); const [making, setMaking] = useState(false);
   const box = useRef<HTMLDivElement>(null); const touched = useRef(false); const opened = useRef(false);
   const rendered = useRef(new Map<number, { task: RenderTask | null; w: number }>());
@@ -148,8 +151,8 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
 
   // 날짜 색인: 저장된 게 없으면 한 번 훑어서 저장
   useEffect(() => {
-    if (!doc || dates) return; let alive = true; setScan("날짜를 찾는 중…");
-    scanDates(doc, (i, n) => alive && setScan("날짜를 찾는 중… " + Math.round((i / n) * 100) + "%"), () => alive).then((d) => { if (!alive) return; setDates(d); setScan(""); if (Object.keys(d).length) onIndex(d); });
+    if (!doc || idx) return; let alive = true; setScan("날짜를 찾는 중…");
+    scanDates(doc, (i, n) => alive && setScan("날짜를 찾는 중… " + Math.round((i / n) * 100) + "%"), () => alive).then((x) => { if (!alive) return; setIdx(x); setScan(""); if (Object.keys(x.d).length) onIndex(x); });
     return () => { alive = false; };
   }, [doc]);
   const keys = useMemo(() => Object.keys(dates || {}).sort(), [dates]);
@@ -160,15 +163,27 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
     if (saved) { opened.current = true; jump(Math.min(doc.numPages, saved), false); return; }
     if (dates === null) return; // 날짜 색인을 기다렸다가 오늘 쪽으로
     opened.current = true; const t = dates[todayIso()]; if (t) jump(t, false);
-  }, [doc, !!width, dates]);
+  }, [doc, !!width, idx]);
   function lastPage() { return Math.min(doc?.numPages || 1, Math.max(1, parseInt(localStorage.getItem("qb-last-" + it.id) || "") || startPage)); }
-  function jump(n: number, smooth = true) { const el = box.current, pg = el?.querySelector('[data-pg="' + n + '"]') as HTMLElement | null; if (el && pg) el.scrollTo({ top: pg.offsetTop - 8, behavior: smooth ? "smooth" : "auto" }); if (!smooth) { setPage(n); onPage(n); } }
+  function jump(n: number, smooth = true, frac = 0) { const el = box.current, pg = el?.querySelector('[data-pg="' + n + '"]') as HTMLElement | null; if (el && pg) el.scrollTo({ top: pg.offsetTop + pg.offsetHeight * frac - 8, behavior: smooth ? "smooth" : "auto" }); if (!smooth) { setPage(n); onPage(n); } }
   // 지금 펼친 쪽의 날짜 (그날 첫 쪽이나 바로 다음 쪽)
-  const curDate = useMemo<string | null>(() => { let best = "", bp = -1; keys.forEach((k) => { const p = dates![k]; if (p <= page && p > bp) { bp = p; best = k; } }); return best && page - bp <= 1 ? best : null; }, [keys, page]);
+  const curDate = useMemo<string | null>(() => {
+    if (!dates) return null; const pg = Math.floor(pos);
+    let best = "", bp = -1; keys.forEach((k) => { const p = dates[k]; if (p <= pg && p > bp) { bp = p; best = k; } });
+    if (best && pg - bp <= 1) return best;
+    // 해석 쪽: 지금 위치보다 앞에서 시작한 가장 가까운 날
+    let cb = "", cv = -1; Object.keys(cmts).forEach((k) => { const v = cmts[k][0] + cmts[k][1]; if (v <= pos + 0.08 && v > cv) { cv = v; cb = k; } });
+    return cb && pos - cv < 1.2 ? cb : null;
+  }, [keys, pos, idx]);
+  useEffect(() => { if (curDate) setLastDate(curDate); }, [curDate]);
+  const selDate = curDate || lastDate;
+  const onCmt = !!(curDate && dates && Math.floor(pos) !== dates[curDate] && Math.floor(pos) !== dates[curDate] + 1);
   const months = useMemo(() => Array.from(new Set(keys.map((k) => k.slice(0, 7)))), [keys]);
-  const [selM, setSelM] = useState(""); useEffect(() => { if (curDate) setSelM(curDate.slice(0, 7)); else if (!selM && months.length) setSelM(months[0]); }, [curDate, months.length]);
+  const [selM, setSelM] = useState(""); useEffect(() => { if (selDate) setSelM(selDate.slice(0, 7)); else if (!selM && months.length) setSelM(months[0]); }, [selDate, months.length]);
   const daysOf = keys.filter((k) => k.slice(0, 7) === selM);
-  function goDate(k: string) { touched.current = true; if (dates && dates[k]) jump(dates[k]); }
+  function goDate(k: string) { touched.current = true; setLastDate(k); if (dates && dates[k]) jump(dates[k]); }
+  function goText() { if (selDate) goDate(selDate); }
+  function goCmt() { touched.current = true; if (selDate && cmts[selDate]) jump(cmts[selDate][0], true, cmts[selDate][1]); }
   function goToday() {
     touched.current = true; const t = todayIso();
     if (dates && dates[t]) { jump(dates[t]); return; }
@@ -177,9 +192,9 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
     ui.toast(keys.length ? "이 책에는 오늘 날짜가 없어요. 다른 호를 골라 보세요." : "이 PDF에서 날짜를 찾지 못했어요.");
   }
   async function makeBlock() {
-    if (!doc || !curDate || !dates) return; setMaking(true);
+    if (!doc || !selDate || !dates || !dates[selDate]) return; setMaking(true);
     try {
-      const r = await readDay(doc, dates[curDate]); if (!r) { ui.toast("이 쪽에서 QT 내용을 읽지 못했어요."); return; }
+      const r = await readDay(doc, dates[selDate]); if (!r) { ui.toast("이 쪽에서 QT 내용을 읽지 못했어요."); return; }
       const book = refBook(r.ref) || ui.book; const me = session.me;
       const dup = entries.find((e) => mineQT(e) && e.kind !== "sermon" && e.date === r.date && (e.ref === r.ref || (r.title && e.title === r.title)));
       const go = (id: string) => { ui.setMode("qt"); if (book && BMAP[book]) ui.setBook(book); ui.setQtView("list"); ui.setOpenId(id); ui.setEditing(id, true); setTimeout(() => ui.setFocusEntry(id), 80); };
@@ -208,11 +223,23 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
     el.querySelectorAll("[data-pg]").forEach((x) => io.observe(x));
     return () => io.disconnect();
   }, [doc, pw]);
+  /* 마우스 왼쪽 버튼으로 끌어서 화면 옮기기 (터치는 원래대로 손가락 스크롤) */
+  function panStart(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = e.currentTarget, sx = e.clientX, sy = e.clientY, l0 = el.scrollLeft, t0 = el.scrollTop; let moved = false;
+    const move = (ev: PointerEvent) => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; if (!moved) { moved = true; el.setPointerCapture(e.pointerId); el.classList.add("panning"); touched.current = true; } el.scrollLeft = l0 - dx; el.scrollTop = t0 - dy; };
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.classList.remove("panning"); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    e.preventDefault();
+  }
   function onScroll() {
     const el = box.current; if (!el || !doc) return;
     const mid = el.scrollTop + el.clientHeight * 0.35; let n = 1;
     el.querySelectorAll<HTMLElement>("[data-pg]").forEach((x) => { if (x.offsetTop <= mid) n = +x.dataset.pg!; });
     if (n !== page) { setPage(n); onPage(n); }
+    // 날짜 판단은 화면 맨 위 기준 (해석 쪽은 한 쪽에 두 날이 있어서)
+    const top = el.scrollTop + 24; let tn = 1; el.querySelectorAll<HTMLElement>("[data-pg]").forEach((x) => { if (x.offsetTop <= top) tn = +x.dataset.pg!; });
+    const tp = el.querySelector<HTMLElement>('[data-pg="' + tn + '"]'); if (tp) setPos(tn + Math.max(0, Math.min(0.999, (top - tp.offsetTop) / Math.max(1, tp.offsetHeight))));
     rendered.current.forEach((v, k) => { if (Math.abs(k - n) > 8) { v.task?.cancel(); el.querySelector('[data-pg="' + k + '"] canvas')?.remove(); rendered.current.delete(k); } });
   }
   /* 확대: 버튼은 창 가운데, Ctrl+휠은 마우스 자리를 기준으로 */
@@ -232,16 +259,20 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
   return (<>
     <div className="qbdate">
       {keys.length > 0 ? <>
-        <select aria-label="월" value={selM} onChange={(e) => { setSelM(e.target.value); const f = keys.find((k) => k.startsWith(e.target.value)); if (f) goDate(f); }}>{months.map((m) => <option key={m} value={m}>{+m.slice(5)}월</option>)}</select>
-        <select aria-label="일" value={curDate && curDate.startsWith(selM) ? curDate : ""} onChange={(e) => e.target.value && goDate(e.target.value)}>
-          {!(curDate && curDate.startsWith(selM)) && <option value="">날짜</option>}
-          {daysOf.map((k) => <option key={k} value={k}>{mdLabel(k)}</option>)}</select>
         <button type="button" className="btn sm" onClick={goToday}>오늘</button>
+        <select aria-label="월" value={selM} onChange={(e) => { setSelM(e.target.value); const f = keys.find((k) => k.startsWith(e.target.value)); if (f) goDate(f); }}>{months.map((m) => <option key={m} value={m}>{+m.slice(5)}월</option>)}</select>
+        <select aria-label="일" value={selDate && selDate.startsWith(selM) ? selDate : ""} onChange={(e) => e.target.value && goDate(e.target.value)}>
+          {!(selDate && selDate.startsWith(selM)) && <option value="">날짜</option>}
+          {daysOf.map((k) => <option key={k} value={k}>{mdLabel(k)}</option>)}</select>
         <span className="grow" />
-        <button type="button" className="btn sm primary" disabled={!curDate || making} title={curDate ? mdLabel(curDate) + " QT 블록 만들기" : "날짜가 있는 쪽을 펼치면 만들 수 있어요"} onClick={makeBlock}>{Icon.plus}{making ? "만드는 중…" : "블록 생성"}</button>
+        <span className="seg sm qbjump" role="group" aria-label="본문·해석으로 가기">
+          <button type="button" aria-pressed={!!curDate && !onCmt} disabled={!selDate} title={selDate ? mdLabel(selDate) + " 본문 쪽으로" : ""} onClick={goText}>본문</button>
+          <button type="button" aria-pressed={onCmt} disabled={!selDate || !cmts[selDate]} title={selDate && cmts[selDate] ? mdLabel(selDate) + " 해석 쪽으로" : "이 날짜의 해석 쪽을 찾지 못했어요"} onClick={goCmt}>해석</button>
+        </span>
+        <button type="button" className="btn sm primary qbmake" disabled={!selDate || making} title={selDate ? mdLabel(selDate) + " QT 블록 만들기" : "날짜를 고르면 만들 수 있어요"} onClick={makeBlock}>{Icon.plus}{making ? "만드는 중…" : "블록 생성"}</button>
       </> : <span className="qbscan">{scan || "이 PDF에서 날짜를 찾지 못했어요. 쪽 번호로 이동해 주세요."}</span>}
     </div>
-    <div className="qbbody" ref={box} tabIndex={0} onScroll={onScroll} onWheel={() => (touched.current = true)} onTouchStart={() => (touched.current = true)}>
+    <div className="qbbody" ref={box} tabIndex={0} onScroll={onScroll} onPointerDown={panStart} onWheel={() => (touched.current = true)} onTouchStart={() => (touched.current = true)}>
       {Array.from({ length: N }, (_, i) => <div key={i} className="qbpage" data-pg={i + 1} style={{ width: pw, height: ph }} aria-label={i + 1 + "쪽"} />)}
     </div>
     <div className="qbbar">

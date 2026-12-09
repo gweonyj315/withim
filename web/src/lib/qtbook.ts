@@ -41,11 +41,25 @@ function headOf(W: number, H: number, items: It[]) {
 }
 
 /* 책 전체를 훑어서 날짜 → 쪽 */
-export async function scanDates(doc: PDFDocumentProxy, onProgress?: (i: number, n: number) => void, alive: () => boolean = () => true) {
-  const out: Record<string, number> = {};
+/* 해석(주간 묵상 길라잡이) 쪽: 큰 날짜 숫자 + 요일 + 짧은 본문 표기("삿 15:1-8"), 한 쪽에 두 날씩 */
+function commentsOf(W: number, H: number, items: It[]) {
+  const out: { day: number; wd: string; frac: number }[] = [];
+  items.forEach((i) => {
+    if (!/^\d{1,2}$/.test(i.str) || i.s < 24 || i.s > 44 || i.x > W * 0.3) return;
+    const wd = items.find((j) => WD.includes(j.str) && Math.abs(j.y - i.y) < 10 && j.x > i.x && j.x < i.x + i.s * 2.2);
+    if (!wd) return;
+    const ref = items.some((j) => /^[1-3]?[가-힣]{1,4}\s*\d+:\d+/.test(j.str) && j.y < i.y && i.y - j.y < 60 && Math.abs(j.x - i.x) < 20);
+    if (!ref) return;
+    out.push({ day: +i.str, wd: wd.str, frac: Math.max(0, Math.min(1, 1 - (i.y + i.s) / H)) });
+  });
+  return out;
+}
+export type DateIndex = { d: Record<string, number>; c: Record<string, [number, number]> };
+export async function scanDates(doc: PDFDocumentProxy, onProgress?: (i: number, n: number) => void, alive: () => boolean = () => true): Promise<DateIndex> {
+  const out: Record<string, number> = {}; const cand: { page: number; day: number; wd: string; frac: number }[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     if (!alive()) break;
-    try { const { W, H, items } = await itemsOf(doc, n); const h = headOf(W, H, items); if (h && !out[h.date]) out[h.date] = n; } catch (e) { /* 이 쪽은 건너뜀 */ }
+    try { const { W, H, items } = await itemsOf(doc, n); const h = headOf(W, H, items); if (h) { if (!out[h.date]) out[h.date] = n; } else commentsOf(W, H, items).forEach((c) => cand.push({ page: n, ...c })); } catch (e) { /* 이 쪽은 건너뜀 */ }
     if (n % 12 === 0) { onProgress?.(n, doc.numPages); await new Promise((r) => setTimeout(r, 0)); }
   }
   // 다른 꼴의 QT책: "12월 10일" 같은 글자로 다시 찾기
@@ -59,7 +73,14 @@ export async function scanDates(doc: PDFDocumentProxy, onProgress?: (i: number, 
   }
   // 책 기간(보통 두 달)에서 동떨어진 날짜는 버림 (안내 쪽의 날짜 등)
   const ks = Object.keys(out).sort(); if (ks.length > 4) { const mid = Date.parse(ks[Math.floor(ks.length / 2)]); ks.forEach((k) => { if (Math.abs(Date.parse(k) - mid) > 100 * 86400000) delete out[k]; }); }
-  return out;
+  // 해석 쪽의 날짜: 같은 날·요일인 본문 쪽 가운데, 그 해석 쪽보다 앞에 있는 가장 가까운 날
+  const c: Record<string, [number, number]> = {};
+  cand.forEach((x) => {
+    let best: string | null = null, bp = -1;
+    Object.keys(out).forEach((k) => { const dt = new Date(k + "T00:00:00"); if (dt.getDate() !== x.day || WD[dt.getDay()] !== x.wd) return; const p = out[k]; if (p < x.page && p > bp) { bp = p; best = k; } });
+    if (best && !c[best]) c[best] = [x.page, Math.round(x.frac * 1000) / 1000];
+  });
+  return { d: out, c };
 }
 
 /* 줄바꿈 이어 붙이기: 한국어는 낱말 중간에서도 줄이 바뀌므로 짐작해서 띄어쓰기 */

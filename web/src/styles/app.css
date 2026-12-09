@@ -896,3 +896,10 @@ body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,
 .sidemini .b{width:52px;background:var(--accent);color:var(--accent-ink)}
 .sidemini .q{width:52px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
 .sidepick>.sidemini{flex-direction:row;gap:3px}
+.qbdate{flex-wrap:wrap;row-gap:6px}
+.qbjump{background:var(--paper)}
+.qbjump button{padding:4px 11px;font-size:13px}
+.qbjump button:disabled{opacity:.4;cursor:default}
+@media (max-width:760px){.qbmake{padding:4px 8px}}
+.qbbody{cursor:grab;user-select:none}
+.qbbody.panning{cursor:grabbing}
