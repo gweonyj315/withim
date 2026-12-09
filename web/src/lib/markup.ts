@@ -2,7 +2,31 @@
  *  줄바꿈 \n = 문단, \u2028 = 문단 안 줄바꿈, 줄 앞 "- " = 목록
  *  **굵게**  ==형광펜==  {+크게+}  {-작게-}  [[노트id|제목]] = 말씀노트 링크
  *  말씀 블록: 줄 앞 절 번호(1 2 3 … 또는 22:1)로 절이 나뉨
+ *  v2 서식: {%c=#글자색;h=#형광펜색;s=글자pt;u;x%}글자{%/%}  (u 밑줄, x 취소선)
+ *           줄 맨 앞 {%p:a=c;l=1.6;i=1%} = 문단 정렬(l·c·r·j) · 줄 간격 · 들여쓰기
  */
+const STY_ANY = /\{%[^%\n]*%\}/g;
+export const stripSty = (t: string) => String(t || "").replace(STY_ANY, "");
+const HEX = /^#[0-9a-f]{3,8}$/i;
+export function styAttrs(a: string) {
+  const o: { c?: string; h?: string; s?: number; u?: boolean; x?: boolean } = {};
+  a.split(";").forEach((kv) => { const [k, v] = kv.split("="); if (k === "c" && HEX.test(v || "")) o.c = v; else if (k === "h" && HEX.test(v || "")) o.h = v; else if (k === "s" && +v >= 6 && +v <= 60) o.s = +v; else if (k === "u") o.u = true; else if (k === "x") o.x = true; });
+  return o;
+}
+function styCSS(a: string) {
+  const o = styAttrs(a), css: string[] = [];
+  if (o.c) css.push("color:" + o.c); if (o.h) css.push("background-color:" + o.h); if (o.s) css.push("font-size:" + o.s + "pt");
+  if (o.u || o.x) css.push("text-decoration:" + [o.u ? "underline" : "", o.x ? "line-through" : ""].filter(Boolean).join(" "));
+  return css.join(";");
+}
+export function parAttrs(a: string) {
+  const o: { a?: string; l?: number; i?: number } = {};
+  a.split(";").forEach((kv) => { const [k, v] = kv.split("="); if (k === "a" && /^[lcrj]$/.test(v || "")) o.a = v; else if (k === "l" && +v >= 0.8 && +v <= 4) o.l = +v; else if (k === "i" && +v >= 1 && +v <= 8) o.i = Math.round(+v); });
+  return o;
+}
+const ALIGN: Record<string, string> = { l: "left", c: "center", r: "right", j: "justify" };
+function parCSS(a: string) { const o = parAttrs(a), css: string[] = []; if (o.a && o.a !== "l") css.push("text-align:" + ALIGN[o.a]); if (o.l) css.push("line-height:" + o.l); if (o.i) css.push("padding-left:" + o.i * 1.5 + "em"); return css.join(";"); }
+export const PAR_RE = /^\{%p:([^%\n]*)%\}/;
 export function esc(s: unknown) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
@@ -24,6 +48,8 @@ function nrefView(h: string) {
 }
 export function inline(s: string) {
   return fsHTML(nrefView(esc(s)))
+    .replace(/\{%([a-z][^%\n]*)%\}([^\n]*?)\{%\/%\}/g, (_, a, t) => { const c = styCSS(a); return c ? '<span class="sty" style="' + c + '">' + t + "</span>" : t; })
+    .replace(STY_ANY, "")
     .replace(/\*\*([^\n]+?)\*\*/g, "<strong>$1</strong>")
     .replace(/==([^\n]+?)==/g, '<mark class="hl">$1</mark>')
     .replace(/\u2028/g, "<br>");
@@ -42,11 +68,12 @@ export function balanceParts(parts: string[]) {
 }
 export function rich(body: string) {
   let out = "";
-  String(body || "").split("\n").forEach((line) => {
-    if (!line.trim()) return;
+  String(body || "").split("\n").forEach((line0) => {
+    const pm = PAR_RE.exec(line0), line = pm ? line0.slice(pm[0].length) : line0, pc = pm ? parCSS(pm[1]) : "";
+    if (!stripSty(line).trim()) return;
     const segs = balanceParts(line.split("\u2028"));
     let inB = false; // 목록 줄 다음의 Shift+Enter 줄은 목록 글자에 맞춰 들여씀
-    out += "<p>" + segs.map((sg) => { if (/^- /.test(sg)) { inB = true; return '<span class="ln li"><span class="vb">•</span>' + inline(sg.slice(2)) + "</span>"; }
+    out += (pc ? '<p style="' + pc + '">' : "<p>") + segs.map((sg) => { if (/^- /.test(sg)) { inB = true; return '<span class="ln li"><span class="vb">•</span>' + inline(sg.slice(2)) + "</span>"; }
       return '<span class="ln' + (inB ? " cont" : "") + '">' + (inline(sg) || "&nbsp;") + "</span>"; }).join("") + "</p>";
   });
   return out;
@@ -68,7 +95,7 @@ export function verseCuts(t: string): Cut[] {
   return cuts;
 }
 export function splitVerses(text: string) {
-  const t = String(text || ""), cuts = verseCuts(t);
+  const t = String(text || "").replace(/^\{%p:[^%\n]*%\}/gm, ""), cuts = verseCuts(t);
   if (!cuts.length) return null;
   let pre = t.slice(0, cuts[0].at).trim();
   const vs = cuts.map((c, i) => ({ n: c.label, t: t.slice(c.end, i + 1 < cuts.length ? cuts[i + 1].at : t.length).trim() }));
@@ -90,14 +117,15 @@ export function verses(text: string) {
 }
 /** 목록·미리보기용 글자만 */
 export function plain(t: string) {
-  return nrefPlain(String(t || "")).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(/(^|\n|\u2028)- /g, "$1").split(/[\n\u2028]+/).map((x) => x.trim()).filter(Boolean).join(" · ");
+  return nrefPlain(stripSty(t)).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(/(^|\n|\u2028)- /g, "$1").split(/[\n\u2028]+/).map((x) => x.trim()).filter(Boolean).join(" · ");
 }
 /* ---------- 카톡 공유용 글 ---------- */
-export function cpClean(s: string) { return nrefPlain(String(s || "")).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(//g, "").replace(/\u00a0/g, " "); }
+export function cpClean(s: string) { return nrefPlain(stripSty(s)).replace(/\{\+|\+\}|\{-|-\}/g, "").replace(/\*\*|==/g, "").replace(//g, "").replace(/\u00a0/g, " "); }
 export function cpRich(text: string) {
   const out: string[] = [];
-  String(text || "").split("\n").forEach((line) => {
-    if (!line.trim()) return;
+  String(text || "").split("\n").forEach((line0) => {
+    const line = line0.replace(PAR_RE, "");
+    if (!stripSty(line).trim()) return;
     let inB = false;
     const segs = line.split("\u2028").map((sg) => {
       if (/^- /.test(sg)) { inB = true; return "• " + cpClean(sg.slice(2)).trim(); }

@@ -186,7 +186,8 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
       const go = (id: string) => { ui.setMode("qt"); if (book && BMAP[book]) ui.setBook(book); ui.setQtView("list"); ui.setOpenId(id); ui.setEditing(id, true); setTimeout(() => ui.setFocusEntry(id), 80); };
       if (dup) { go(dup.id); ui.toast("이 날짜의 QT가 이미 있어서 그걸 열었어요."); return; }
       const id = rid(20), now = new Date().toISOString();
-      const obs = r.questions.map((q) => "**" + q.replace(/\*\*/g, "") + "**").join("\n");
+      // 질문마다 아래에 빈 줄(Enter 한 번)을 두어 바로 답을 적을 수 있게
+      const obs = r.questions.map((q) => "**" + q.replace(/\*\*/g, "") + "**").join("\n\n") + (r.questions.length ? "\n" : "");
       await table("entries").set(id, { uid: me, kind: "qt", preacher: "", service: "", book, title: r.title, date: r.date, ref: r.ref, summary: "", blocks: obs ? [{ id: blkId(), type: "obs", text: obs }] : [], createdAt: now, updatedAt: now });
       go(id); ui.toast(mdLabel(r.date).replace(/ .*/, "") + " QT를 만들었어요" + (r.questions.length ? " (질문 " + r.questions.length + "개)" : "") + ".");
     } catch (e: any) { ui.toast("만들지 못했어요: " + (e?.message || "")); }

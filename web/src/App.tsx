@@ -25,6 +25,8 @@ function Shell() {
   const [picker, setPicker] = useState(false);
   const badge = useShareData().badge;
   useEffect(() => { installRegionZoom(); }, []);
+  // 위 막대 높이 → 편집 서식 막대가 그 아래에 붙도록
+  useEffect(() => { const el = document.querySelector("header.top"); if (!el) return; const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--toph", (el as HTMLElement).offsetHeight + "px")); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { setNrefResolver((id) => entries.some((e) => e.id === id)); }, [entries]);
   // 말씀 창이 열려 있으면 펼친 기록의 본문으로 따라감
   useEffect(() => { if (!ui.paneOpen || !ui.openId) return; const e = entries.find((x) => x.id === ui.openId); if (e && refRange(e.ref, e.book) && ui.pane?.owner !== e.id) ui.openPane({ ref: e.ref, book: e.book, owner: e.id }); }, [ui.openId]);

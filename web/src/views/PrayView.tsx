@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { table, useTable, useLoaded, rid, session, uploadPhoto, deletePhoto, photoUrl, blkId, type Doc } from "../lib/db";
 import { rich, plain, cpRich } from "../lib/markup";
 import { useUI, Icon, today, fmtDate, shortDate, copyText, ls } from "../ui";
-import RichEditor from "../components/RichEditor";
+import RichEditor, { FormatBar } from "../components/RichEditor";
 import Motto from "../components/Motto";
 import { openLightbox } from "../components/Lightbox";
 
@@ -171,6 +171,7 @@ function PrayerEditor({ id, onDone }: { id: string; onDone: (p: Doc) => void }) 
   }
   return (
     <section id={"p-" + id} className="card qt ed pr">
+      <FormatBar />
       <div className="edkind"><span className="kpill pr">기도</span><span>기도 편집</span><span className="st" aria-live="polite">{st}</span></div>
       <label className="f" htmlFor={"pt-" + id}>제목</label>
       <input id={"pt-" + id} type="text" className="tt" value={p.title || ""} placeholder="예: 어머니의 수술과 회복" onChange={(x) => upd({ title: x.target.value })} autoFocus={!p.title} />
@@ -281,6 +282,11 @@ export default function PrayView() {
     if (cat !== "all" && catOf(p) !== cat) setCat("all");
     ui.setFocusEntry(p.id);
   }
+  const focusList = all.filter((p) => ui.editing[p.id]);
+  if (focusList.length) return (<div className="prview focusmode">
+    <div className="focusbar"><button type="button" className="btn ghost sm" onClick={() => focusList.forEach((p) => ui.setEditing(p.id, false))}>‹ 목록으로</button><span className="sub">편집 중에는 이 기도만 보여요. 쓴 내용은 바로 저장돼요.</span></div>
+    <div className="entries">{focusList.map((p) => <PrayerEditor key={p.id} id={p.id} onDone={afterDone} />)}</div>
+  </div>);
   return (<div className="prview">
     <header className="ph">
       <div>

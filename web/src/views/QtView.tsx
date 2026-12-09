@@ -3,7 +3,7 @@ import { table, useTable, useLoaded, rid, session, type Doc } from "../lib/db";
 import { BMAP, BOOKS, parseRef, refBook, refSegs, chapOf, vNum, unitOf } from "../lib/bible";
 import { rich, verses, plain, cpRich, cpVerses, esc } from "../lib/markup";
 import { useUI, Icon, today, fmtDate, copyText, ls } from "../ui";
-import RichEditor from "../components/RichEditor";
+import RichEditor, { FormatBar } from "../components/RichEditor";
 const MapView = lazy(() => import("./MapView"));
 import TimeView from "./TimeView";
 
@@ -155,6 +155,7 @@ function EntryEditor({ id }: { id: string }) {
   }
   return (
     <section id={"e-" + id} className={"card qt ed" + (SER ? " serm" : "")}>
+      <FormatBar />
       <div className="edkind"><span className={"kpill " + (SER ? "serm" : "qt")}>{SER ? "설교" : "QT"}</span><span>{SER ? "설교 기록" : "QT"} 편집</span><span className="st" aria-live="polite">{st}</span></div>
       <label className="f" htmlFor={"t-" + id}>{SER ? "설교 제목" : "제목"}</label>
       <input id={"t-" + id} type="text" className="tt" value={e.title || ""} placeholder={SER ? "예: 은혜 아래 사는 자유" : "예: 약속을 지킨 두 지파 반의 귀향"} onChange={(x) => upd({ title: x.target.value })} autoFocus={!e.title} />
@@ -189,7 +190,7 @@ function EntryEditor({ id }: { id: string }) {
       <div className="adders"><span>블록 추가</span>
         {adders.map((k) => <button key={k} type="button" className={"addb " + k} onClick={() => upd({ blocks: blocks.concat([{ id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: k, text: "" }]) }, true)}>+ {KIND[k]}</button>)}
       </div>
-      <p className="hint">글자를 드래그해 고르면 크기·굵게·형광펜 막대가 떠요. 말씀 블록은 절 끝에서 Enter를 누르면 다음 절 번호가 붙어요.</p>
+      <p className="hint">위 서식 막대로 글자 크기(pt)·색·형광펜·정렬·줄 간격을 바꿀 수 있어요. 말씀 블록은 절 끝에서 Enter를 누르면 다음 절 번호가 붙어요.</p>
       <div className="qtfoot">
         <button className="btn primary" onClick={done}>완료</button>
         <button className={"btn danger" + (armed === "entry" ? " armed" : "")} onClick={del}>{armed === "entry" ? "한 번 더 누르면 삭제됩니다" : SER ? "이 설교 삭제" : "이 QT 삭제"}</button>
@@ -205,6 +206,10 @@ export default function QtView() {
   const [sort, setSort] = useState<string>(() => (ls.get("qt-sort") === "chap" ? "chap" : "date"));
   const [picker, setPicker] = useState(false);
   const mine = useMemo(() => all.filter(mineQT), [all]);
+  // 편집 중인 기록이 있으면 그것만 보여 줌
+  const focusList = useMemo(() => mine.filter((e) => ui.editing[e.id]), [mine, ui.editing]);
+  const hadFocus = useRef(false);
+  useEffect(() => { const on = focusList.length > 0; if (on && !hadFocus.current) window.scrollTo({ top: 0 }); hadFocus.current = on; }, [focusList.length]);
   const list = useMemo(() => {
     let a = mine.filter((e) => e.book === ui.book || ui.editing[e.id]);
     if (kf !== "all") a = a.filter((e) => (kf === "sermon") === isSerm(e) || ui.editing[e.id]);
@@ -227,7 +232,10 @@ export default function QtView() {
   const bk = BMAP[ui.book];
   return (<div className="qtview">
     {picker && <BookPicker onClose={() => setPicker(false)} />}
-    {ui.qtView === "map" ? <Suspense fallback={<div className="empty"><b>지도를 준비하는 중이에요</b>잠시만 기다려 주세요.</div>}><MapView /></Suspense> : ui.qtView === "time" ? <TimeView onPick={() => setPicker(true)} /> : (<>
+    {focusList.length > 0 && ui.qtView === "list" ? (<div className="focusmode">
+      <div className="focusbar"><button type="button" className="btn ghost sm" onClick={() => focusList.forEach((e) => ui.setEditing(e.id, false))}>‹ 목록으로</button><span className="sub">편집 중에는 이 기록만 보여요. 쓴 내용은 바로 저장돼요.</span></div>
+      <div className="entries">{focusList.map((e) => <EntryEditor key={e.id} id={e.id} />)}</div>
+    </div>) : ui.qtView === "map" ? <Suspense fallback={<div className="empty"><b>지도를 준비하는 중이에요</b>잠시만 기다려 주세요.</div>}><MapView /></Suspense> : ui.qtView === "time" ? <TimeView onPick={() => setPicker(true)} /> : (<>
       <ChapterGrid list={bookList} book={ui.book} onJump={(id) => { ui.setOpenId(id); ui.setFocusEntry(id); }} />
       <div className="qtbar">
         <button className="btn primary" onClick={() => newEntry("qt")}>{Icon.plus}새 QT</button>
