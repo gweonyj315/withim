@@ -1,8 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { BMAP } from "./lib/bible";
+import { injectPalettes, applyPalette, isPal, type PalKey } from "./lib/palettes";
+injectPalettes();
 
 export type Mode = "qt" | "pray" | "cal" | "share";
 export type Side = "left" | "right";
+export type ThemeMode = "light" | "dark" | "system";
 export type QtView = "list" | "map" | "time";
 export type PaneTarget = { ref: string; book: string; owner?: string | null } | null;
 
@@ -15,6 +18,8 @@ type UI = {
   book: string; setBook: (b: string) => void;
   query: string; setQuery: (q: string) => void;
   theme: "light" | "dark"; toggleTheme: () => void;
+  themeMode: ThemeMode; setThemeMode: (m: ThemeMode) => void;
+  palette: PalKey; setPalette: (p: PalKey) => void;
   sbHide: boolean; toggleSide: () => void;
   pane: PaneTarget; openPane: (t: PaneTarget) => void; closePane: () => void; paneOpen: boolean; setPaneOpen: (b: boolean) => void;
   qbOpen: boolean; setQbOpen: (b: boolean) => void;
@@ -43,6 +48,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [book, setBookS] = useState(() => { const b = ls.get("qt-book"); return b && BMAP[b] ? b : "judg"; });
   const [query, setQuery] = useState("");
   const [theme, setTheme] = useState(effTheme());
+  const [themeMode, setThemeModeS] = useState<ThemeMode>(() => { const t = ls.get("qt-theme"); return t === "light" || t === "dark" ? t : "system"; });
+  const [palette, setPaletteS] = useState<PalKey>(() => { const p = ls.get("qt-palette"); return isPal(p) ? p : "teal"; });
   const [sbHide, setSb] = useState(ls.get("qt-sbhide") === "1");
   const [pane, setPane] = useState<PaneTarget>(null);
   const [paneOpen, setPaneOpenS] = useState(false);
@@ -86,7 +93,14 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const setMode = useCallback((m: Mode) => { setModeS(m); ls.set("qt-mode", m); window.scrollTo({ top: 0 }); }, []);
   const setQtView = useCallback((v: QtView) => { setQtViewS(v); ls.set("qt-view", v); window.scrollTo({ top: 0 }); }, []);
   const setBook = useCallback((b: string) => { setBookS(b); ls.set("qt-book", b); }, []);
-  const toggleTheme = useCallback(() => { const n = effTheme() === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", n); ls.set("qt-theme", n); setTheme(n); }, []);
+  const setThemeMode = useCallback((m: ThemeMode) => {
+    const r = document.documentElement;
+    if (m === "system") r.removeAttribute("data-theme"); else r.setAttribute("data-theme", m);
+    ls.set("qt-theme", m === "system" ? "" : m); setThemeModeS(m); setTheme(effTheme());
+  }, []);
+  const toggleTheme = useCallback(() => setThemeMode(effTheme() === "dark" ? "light" : "dark"), [setThemeMode]);
+  const setPalette = useCallback((p: PalKey) => { setPaletteS(p); ls.set("qt-palette", p); }, []);
+  useEffect(() => { applyPalette(palette, theme === "dark"); }, [palette, theme]);
   const toggleSide = useCallback(() => setSb((v) => { ls.set("qt-sbhide", v ? "0" : "1"); return !v; }), []);
   const openPane = useCallback((t: PaneTarget) => { setPane(t); setPaneOpen(true); }, [setPaneOpen]);
   const closePane = useCallback(() => setPaneOpenS(false), []);
@@ -94,8 +108,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const setOpenId = useCallback((id: string | null) => { setOpenIdS(id); if (id) ls.set("qt-open", id); else try { localStorage.removeItem("qt-open"); } catch (e) { /* */ } }, []);
   const setEditing = useCallback((id: string, on: boolean) => setEd((e) => { const n = { ...e }; if (on) n[id] = true; else delete n[id]; return n; }), []);
 
-  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, bpSide, qbSide, setSides, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
-    [mode, qtView, book, query, theme, sbHide, pane, paneOpen, qbOpen, bpSide, qbSide, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
+  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, themeMode, setThemeMode, palette, setPalette, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, bpSide, qbSide, setSides, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
+    [mode, qtView, book, query, theme, themeMode, palette, sbHide, pane, paneOpen, qbOpen, bpSide, qbSide, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
   return <Ctx.Provider value={v}>{children}{msg && <div className="toast" role="status">{msg}</div>}</Ctx.Provider>;
 }
 
@@ -107,6 +121,7 @@ export const Icon = {
   cal: <svg viewBox="0 0 24 24" {...P}><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>,
   share: <svg viewBox="0 0 24 24" {...P}><circle cx="8" cy="9" r="3.2" /><circle cx="16.5" cy="10.5" r="2.6" /><path d="M2.8 19c.6-3 2.7-4.8 5.2-4.8s4.6 1.8 5.2 4.8M13.6 15.4c.9-.6 1.9-.9 2.9-.9 2.1 0 3.8 1.5 4.3 4" /></svg>,
   menu: <svg viewBox="0 0 24 24" {...P}><path d="M4 7h16M4 12h16M4 17h16" /></svg>,
+  check: <svg viewBox="0 0 24 24" {...P} strokeWidth={3}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
   sun: <svg viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>,
   moon: <svg viewBox="0 0 24 24" {...P}><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg>,
   search: <svg viewBox="0 0 24 24" {...P}><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>,

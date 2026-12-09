@@ -1,4 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from "react";
+import { isPal } from "./lib/palettes";
 import { UIProvider, useUI, Icon, Avatar, Logo, type Mode } from "./ui";
 import { AuthGate, auth } from "./lib/auth";
 import { DEMO, useTable, nameOf, useNames, session, colorOf } from "./lib/db";
@@ -27,7 +28,7 @@ function Shell() {
   useEffect(() => { installRegionZoom(); }, []);
   // 다른 기기에서 정한 창 위치 따르기
   const metaT = useTable("user_meta");
-  useEffect(() => { const p = metaT.find((x) => x.id === "prefs"); if (!p) return; const s = (v: any) => (v === "left" ? "left" : "right"); if (s(p.bpSide) !== ui.bpSide || s(p.qbSide) !== ui.qbSide) ui.setSides(s(p.bpSide), s(p.qbSide)); }, [metaT]);
+  useEffect(() => { const p = metaT.find((x) => x.id === "prefs"); if (!p) return; const s = (v: any) => (v === "left" ? "left" : "right"); if (s(p.bpSide) !== ui.bpSide || s(p.qbSide) !== ui.qbSide) ui.setSides(s(p.bpSide), s(p.qbSide)); if (isPal(p.palette) && p.palette !== ui.palette) ui.setPalette(p.palette); }, [metaT]);
   // 위 막대 높이 → 편집 서식 막대가 그 아래에 붙도록
   useEffect(() => { const el = document.querySelector("header.top"); if (!el) return; const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--toph", (el as HTMLElement).offsetHeight + "px")); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { setNrefResolver((id) => entries.some((e) => e.id === id)); }, [entries]);

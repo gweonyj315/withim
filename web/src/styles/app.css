@@ -907,3 +907,19 @@ body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,
 /* 로고 */
 .logo{flex:0 0 auto;border-radius:24%;display:block}
 .gate-logo .logo{margin:0 auto 10px}
+
+/* 설정 · 밝기와 색감 */
+.themeseg button{display:inline-flex;align-items:center;gap:5px}.themeseg svg{width:15px;height:15px}
+.palpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:4px 0 2px}
+.palopt{display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;padding:8px 8px 10px;border:1.5px solid var(--line);border-radius:14px;background:var(--raise);cursor:pointer;transition:border-color .15s,transform .1s}
+.palopt:hover{border-color:var(--pa)}.palopt:active{transform:scale(.98)}
+.palopt.on{border-color:var(--pa);box-shadow:0 0 0 2px color-mix(in srgb,var(--pa) 30%,transparent)}
+.palopt b{display:flex;align-items:center;gap:5px;font-family:var(--f-display);font-weight:400;font-size:15.5px;margin-top:6px;color:var(--pa)}
+.palopt small{font-size:12px;color:var(--sub);line-height:1.35}
+.palck{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--pa);color:var(--pi)}.palck svg{width:11px;height:11px}
+.palsw{display:flex;flex-direction:column;gap:4px;height:62px;padding:6px;border-radius:9px;background:var(--pb);border:1px solid var(--pl)}
+.palsw i{display:block;font-style:normal}
+.palsw .t{height:9px;width:46%;border-radius:99px;background:var(--pa)}
+.palsw .c{flex:1;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:6px;background:var(--pp);border:1px solid var(--pl)}
+.palsw .h{height:7px;width:38%;border-radius:99px;background:var(--ps)}
+.palsw .x{height:4px;width:80%;border-radius:99px;background:var(--pl)}.palsw .x.s{width:56%}

@@ -59,6 +59,7 @@ function SideMini({ bp, qb }: { bp: "left" | "right"; qb: "left" | "right" }) {
   return <div className="sidemini" aria-hidden="true">{L.map((x) => <span key={"l" + x} className={x === "성경" ? "b" : "q"}>{x}</span>)}<span className="m">본문</span>{R.map((x) => <span key={"r" + x} className={x === "성경" ? "b" : "q"}>{x}</span>)}</div>;
 }
 
+import { PALETTES, type PalKey } from "../lib/palettes";
 export default function Settings({ onClose }: { onClose: () => void }) {
   const ui = useUI(); const me = session.me; const a = auth.account || ({ id: me } as any);
   const entries = useTable("entries"), prayers = useTable("prayers"), profs = useTable("profiles"), meta = useTable("user_meta");
@@ -70,6 +71,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   useEffect(() => { document.body.style.overflow = "hidden"; const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; }; }, []);
   const myE = entries.filter(mineQT).sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))), myP = prayers.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")));
 
+  function savePalette(k: PalKey) { ui.setPalette(k); table("user_meta").set("prefs", { ...(meta.find((x) => x.id === "prefs") || {}), palette: k, updatedAt: new Date().toISOString() }).catch(() => {}); }
   function saveSides(bp: "left" | "right", qb: "left" | "right") { ui.setSides(bp, qb); table("user_meta").set("prefs", { ...(meta.find((x) => x.id === "prefs") || {}), bpSide: bp, qbSide: qb, updatedAt: new Date().toISOString() }).catch(() => {}); }
   async function saveProfile() {
     const n = name.trim(); if (!n) { setAccMsg("이름을 적어 주세요."); return; }
@@ -125,8 +127,17 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       </section>
 
       <section className="setsec"><h4>화면</h4>
-        <div className="row"><button className="btn" onClick={ui.toggleTheme}>{ui.theme === "dark" ? Icon.sun : Icon.moon}{ui.theme === "dark" ? "밝은 모드로" : "다크 모드로"}</button>
-          <a className="btn ghost" href="../">예전 화면으로 열기 ↗</a></div>
+        <span className="f">밝기</span>
+        <div className="seg sm themeseg" role="radiogroup" aria-label="밝기">{([["light", "밝게", Icon.sun], ["dark", "어둡게", Icon.moon], ["system", "기기 설정 따라", null]] as const).map(([k, t, ic]) => <button key={k} type="button" role="radio" aria-checked={ui.themeMode === k} aria-pressed={ui.themeMode === k} onClick={() => ui.setThemeMode(k)}>{ic}{t}</button>)}</div>
+        <span className="f">색감</span>
+        <div className="palpick" role="radiogroup" aria-label="색감">{PALETTES.map((p) => { const c = ui.theme === "dark" ? p.d : p.l; const on = ui.palette === p.key; return (
+          <button key={p.key} type="button" role="radio" aria-checked={on} className={"palopt" + (on ? " on" : "")} onClick={() => savePalette(p.key)}
+            style={{ ["--pa" as any]: c.accent, ["--pb" as any]: c.bg, ["--pp" as any]: c.paper, ["--ps" as any]: c["accent-soft"], ["--pl" as any]: c.line, ["--pi" as any]: c["accent-ink"] }}>
+            <span className="palsw" aria-hidden="true"><i className="t" /><i className="c"><i className="h" /><i className="x" /><i className="x s" /></i></span>
+            <b>{p.name}{on && <span className="palck">{Icon.check}</span>}</b><small>{p.desc}</small>
+          </button>); })}</div>
+        <p className="hint">색감은 내 계정의 다른 기기에도 똑같이 적용되고, 밝기는 기기마다 따로 정해요.</p>
+        <div className="row"><a className="btn ghost" href="../">예전 화면으로 열기 ↗</a></div>
         <span className="f">창 위치</span>
         <div className="sidepick">
           <div><b>성경 창</b><div className="seg sm" role="radiogroup" aria-label="성경 창 위치">{(["left", "right"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={ui.bpSide === k} aria-pressed={ui.bpSide === k} onClick={() => saveSides(k, ui.qbSide)}>{k === "left" ? "왼쪽" : "오른쪽"}</button>)}</div></div>
