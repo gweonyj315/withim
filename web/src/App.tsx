@@ -1,5 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from "react";
-import { UIProvider, useUI, Icon, Avatar, type Mode } from "./ui";
+import { UIProvider, useUI, Icon, Avatar, Logo, type Mode } from "./ui";
 import { AuthGate, auth } from "./lib/auth";
 import { DEMO, useTable, nameOf, useNames, session, colorOf } from "./lib/db";
 import { setNrefResolver } from "./lib/markup";
@@ -38,7 +38,7 @@ function Shell() {
   const view = ui.mode === "pray" ? <PrayView /> : ui.mode === "cal" ? <CalView /> : ui.mode === "share" ? <ShareView /> : <QtView />;
   return (<>
     <nav className="side" aria-label="메뉴">
-      <div className="side-brand"><Avatar name="말" /><div><b>WITHIM</b><small>QT · 기도 · 나눔</small></div></div>
+      <div className="side-brand"><Logo size={38} /><div><b>WITHIM</b><small>QT · 기도 · 나눔</small></div></div>
       <div className="nav">{MODES.map(([m, l, ic]) => <button key={m} aria-current={ui.mode === m ? "page" : undefined} onClick={() => ui.setMode(m)}>{ic}<span>{l}</span>{m === "share" && badge > 0 && <span className="badge">{badge > 99 ? "99+" : badge}</span>}</button>)}</div>
       <div className="side-foot">
         <button className="who" onClick={() => ui.setSettingsOpen(true)} aria-label="내 프로필과 설정"><Avatar name={myName} color={colorOf(me)} /><span>{myName}<small>프로필 · 설정</small></span></button>

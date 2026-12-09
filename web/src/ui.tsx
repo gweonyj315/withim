@@ -127,6 +127,9 @@ export const Icon = {
 export function Avatar({ name, color, size }: { name: string; color?: string; size?: "sm" | "lg" }) {
   return <span className={"av" + (size ? " " + size : "")} style={color ? { background: color } : undefined} aria-hidden="true">{(name || "?").slice(0, 1)}</span>;
 }
+export function Logo({ size = 34 }: { size?: number }) {
+  return <img className="logo" src={import.meta.env.BASE_URL + "icon.svg"} width={size} height={size} alt="" aria-hidden="true" />;
+}
 export function today() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 export function fmtDate(d: string) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); if (!m) return d || ""; const dt = new Date(+m[1], +m[2] - 1, +m[3]); return m[1] + ". " + +m[2] + ". " + +m[3] + " (" + "일월화수목금토"[dt.getDay()] + ")"; }
 export function shortDate(d: string) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? +m[2] + ". " + +m[3] : ""; }

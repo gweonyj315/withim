@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<rect width="120" height="120" rx="28" fill="#1f5f5b"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M60 12V47M49.5 23.5H70.5" stroke="#f2c14e" stroke-width="7"/>
+<path d="M39 31.5V44" stroke="#f6f1e5" stroke-width="4.6"/>
+<path d="M80 17V44M80 35Q80 29.5 85.5 29.5Q91 29.5 91 35V44" stroke="#f6f1e5" stroke-width="4.6"/>
+<polyline points="22,52 40,100 60,64 80,100 98,52" stroke="#f6f1e5" stroke-width="11"/>
+</g>
+<circle cx="39" cy="23.5" r="3.1" fill="#f6f1e5"/>
+</svg>

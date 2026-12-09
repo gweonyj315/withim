@@ -903,3 +903,7 @@ body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,
 @media (max-width:760px){.qbmake{padding:4px 8px}}
 .qbbody{cursor:grab;user-select:none}
 .qbbody.panning{cursor:grabbing}
+
+/* 로고 */
+.logo{flex:0 0 auto;border-radius:24%;display:block}
+.gate-logo .logo{margin:0 auto 10px}
