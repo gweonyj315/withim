@@ -863,3 +863,36 @@ body.bp-drag .bpane{transition:none}
 @media (max-width:760px){.fbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-4px -4px 12px}.fbar::-webkit-scrollbar{display:none}.fbhint{display:none}.fb{flex:0 0 auto}}
 .card.qt.ed{overflow:visible}
 .card.qt.ed>.fbar{margin-top:-6px}
+
+/* ---------- 창 위치 설정: 왼쪽/오른쪽 (같은 쪽이면 성경이 바깥) ---------- */
+body{--lw:0px;--rw:0px;--qb-off:0px;--sbx:var(--sbw)}
+body.sb-hide{--sbx:0px}
+body.rp-open .shell,body.sb-hide.rp-open .shell{padding-left:calc(var(--sbx) + var(--lw));padding-right:var(--rw)}
+/* 성경 창 */
+body .bpane:not(.qbpane){right:0;left:auto}
+body.bp-left .bpane:not(.qbpane){left:var(--sbx);right:auto;border-left:0;border-right:1px solid var(--line);animation-name:bpinl}
+/* QT책 창 */
+body .bpane.qbpane,body.bp-open .bpane.qbpane{right:var(--qb-off);left:auto}
+body.qb-left .bpane.qbpane,body.qb-left.bp-open .bpane.qbpane{left:calc(var(--sbx) + var(--qb-off));right:auto;border-left:0;border-right:1px solid var(--line);animation-name:bpinl}
+@keyframes bpinl{from{transform:translateX(-24px);opacity:0}}
+/* 경계선 손잡이는 본문 쪽 가장자리에 */
+body.bp-left .bpane:not(.qbpane) .bpgrip,body.qb-left .bpane.qbpane .bpgrip{left:auto;right:-7px}
+/* 떠 있는 버튼은 오른쪽 창들 바로 옆 */
+body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,body .qbfab,body.bp-open .qbfab{left:auto;right:calc(var(--rw) + 22px)}
+/* 화면이 좁으면 창이 본문 위에 겹쳐 뜸 */
+@media (max-width:1179px){body.rp-open .shell,body.sb-hide.rp-open .shell{padding-left:var(--sbx);padding-right:0}}
+@media (max-width:760px){
+  body{--sbx:0px}
+  body.rp-open .shell{padding-left:0}
+  body .bpane:not(.qbpane),body.bp-left .bpane:not(.qbpane),body .bpane.qbpane,body.bp-open .bpane.qbpane,body.qb-left .bpane.qbpane,body.qb-left.bp-open .bpane.qbpane{left:0;right:0;width:100%;border:1px solid var(--line);animation-name:bpup}
+  body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,body .qbfab,body.bp-open .qbfab{right:16px}
+}
+/* 설정: 창 위치 */
+.sidepick{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sidepick>div{display:flex;flex-direction:column;gap:4px}.sidepick b{font-size:13px;font-weight:400;color:var(--sub)}
+.sidemini{display:flex;gap:3px;height:44px;flex:1 1 200px;max-width:280px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.sidemini span{display:grid;place-items:center;border-radius:6px;font-size:11.5px;font-weight:700}
+.sidemini .m{flex:1;background:var(--paper);color:var(--faint);border:1px dashed var(--line)}
+.sidemini .b{width:52px;background:var(--accent);color:var(--accent-ink)}
+.sidemini .q{width:52px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
+.sidepick>.sidemini{flex-direction:row;gap:3px}

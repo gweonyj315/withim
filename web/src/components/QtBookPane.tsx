@@ -153,14 +153,13 @@ function PdfView({ it, startPage, onPage, index, onIndex }: { it: Item; startPag
     return () => { alive = false; };
   }, [doc]);
   const keys = useMemo(() => Object.keys(dates || {}).sort(), [dates]);
-  // 처음 열 때: 오늘 쪽이 있으면 오늘, 없으면 마지막으로 보던 쪽
+  // 처음 열 때: 이전에 보던 쪽 (한 번도 본 적 없으면 오늘 쪽)
   useEffect(() => {
     if (!doc || !box.current || !width || opened.current || touched.current) return;
-    if (dates === null && !index) { const n = lastPage(); if (n > 1) jump(n, false); return; }
-    opened.current = true;
-    const t = dates && dates[todayIso()];
-    if (t) { jump(t, false); return; }
-    const n = lastPage(); if (n > 1) jump(n, false);
+    const saved = parseInt(localStorage.getItem("qb-last-" + it.id) || "") || (startPage > 1 ? startPage : 0);
+    if (saved) { opened.current = true; jump(Math.min(doc.numPages, saved), false); return; }
+    if (dates === null) return; // 날짜 색인을 기다렸다가 오늘 쪽으로
+    opened.current = true; const t = dates[todayIso()]; if (t) jump(t, false);
   }, [doc, !!width, dates]);
   function lastPage() { return Math.min(doc?.numPages || 1, Math.max(1, parseInt(localStorage.getItem("qb-last-" + it.id) || "") || startPage)); }
   function jump(n: number, smooth = true) { const el = box.current, pg = el?.querySelector('[data-pg="' + n + '"]') as HTMLElement | null; if (el && pg) el.scrollTo({ top: pg.offsetTop - 8, behavior: smooth ? "smooth" : "auto" }); if (!smooth) { setPage(n); onPage(n); } }

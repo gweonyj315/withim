@@ -8,16 +8,17 @@ try { ([["--bpw", "qt-bpw"], ["--qbw", "qt-qbw"]] as [V, string][]).forEach(([v,
 
 export function PaneGrip({ v, k, label }: { v: V; k: string; label: string }) {
   const pane = (el: HTMLElement) => el.closest(".bpane") as HTMLElement | null;
+  const onLeft = () => document.body.classList.contains(v === "--qbw" ? "qb-left" : "bp-left") && window.innerWidth > 760;
   const save = (el: HTMLElement) => { try { localStorage.setItem(k, String(Math.round(pane(el)?.getBoundingClientRect().width || 400))); } catch (e) { /* */ } };
   const kick = () => window.dispatchEvent(new Event("resize"));
   function down(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return; e.preventDefault(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); document.body.classList.add("bp-drag");
-    const move = (ev: PointerEvent) => { const r = pane(el)?.getBoundingClientRect(); if (r) applyW(v, r.right - ev.clientX); };
+    const left = onLeft(); const move = (ev: PointerEvent) => { const r = pane(el)?.getBoundingClientRect(); if (r) applyW(v, left ? ev.clientX - r.left : r.right - ev.clientX); };
     const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); document.body.classList.remove("bp-drag"); save(el); kick(); };
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   }
   function key(e: React.KeyboardEvent<HTMLDivElement>) {
-    const d = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0; if (!d) return; e.preventDefault();
+    let d = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0; if (!d) return; e.preventDefault(); if (onLeft()) d = -d;
     const el = e.currentTarget; applyW(v, (pane(el)?.getBoundingClientRect().width || 400) + d); save(el); kick();
   }
   return <div className="bpgrip" role="separator" aria-orientation="vertical" aria-label={label + " 너비 조절 (좌우 화살표 키로도 조절)"} tabIndex={0} title="끌어서 너비 조절 · 두 번 누르면 기본 너비"

@@ -51,6 +51,14 @@ function download(name: string, text: string, type: string) {
   const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+/* 창 배치 미리보기 */
+function SideMini({ bp, qb }: { bp: "left" | "right"; qb: "left" | "right" }) {
+  const L: string[] = [], R: string[] = [];
+  // 바깥쪽부터: 성경이 바깥
+  if (bp === "left") L.push("성경"); if (qb === "left") L.push("QT"); if (qb === "right") R.push("QT"); if (bp === "right") R.push("성경");
+  return <div className="sidemini" aria-hidden="true">{L.map((x) => <span key={"l" + x} className={x === "성경" ? "b" : "q"}>{x}</span>)}<span className="m">본문</span>{R.map((x) => <span key={"r" + x} className={x === "성경" ? "b" : "q"}>{x}</span>)}</div>;
+}
+
 export default function Settings({ onClose }: { onClose: () => void }) {
   const ui = useUI(); const me = session.me; const a = auth.account || ({ id: me } as any);
   const entries = useTable("entries"), prayers = useTable("prayers"), profs = useTable("profiles"), meta = useTable("user_meta");
@@ -62,6 +70,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   useEffect(() => { document.body.style.overflow = "hidden"; const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", k); return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; }; }, []);
   const myE = entries.filter(mineQT).sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))), myP = prayers.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")));
 
+  function saveSides(bp: "left" | "right", qb: "left" | "right") { ui.setSides(bp, qb); table("user_meta").set("prefs", { ...(meta.find((x) => x.id === "prefs") || {}), bpSide: bp, qbSide: qb, updatedAt: new Date().toISOString() }).catch(() => {}); }
   async function saveProfile() {
     const n = name.trim(); if (!n) { setAccMsg("이름을 적어 주세요."); return; }
     try {
@@ -118,6 +127,13 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       <section className="setsec"><h4>화면</h4>
         <div className="row"><button className="btn" onClick={ui.toggleTheme}>{ui.theme === "dark" ? Icon.sun : Icon.moon}{ui.theme === "dark" ? "밝은 모드로" : "다크 모드로"}</button>
           <a className="btn ghost" href="../">예전 화면으로 열기 ↗</a></div>
+        <span className="f">창 위치</span>
+        <div className="sidepick">
+          <div><b>성경 창</b><div className="seg sm" role="radiogroup" aria-label="성경 창 위치">{(["left", "right"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={ui.bpSide === k} aria-pressed={ui.bpSide === k} onClick={() => saveSides(k, ui.qbSide)}>{k === "left" ? "왼쪽" : "오른쪽"}</button>)}</div></div>
+          <div><b>QT책 창</b><div className="seg sm" role="radiogroup" aria-label="QT책 창 위치">{(["left", "right"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={ui.qbSide === k} aria-pressed={ui.qbSide === k} onClick={() => saveSides(ui.bpSide, k)}>{k === "left" ? "왼쪽" : "오른쪽"}</button>)}</div></div>
+          <SideMini bp={ui.bpSide} qb={ui.qbSide} />
+        </div>
+        <p className="hint">두 창을 같은 쪽에 두면 성경 창이 바깥쪽, QT책 창이 본문 쪽에 붙어요. 휴대폰에서는 아래에서 올라와요.</p>
       </section>
 
       <section className="setsec"><h4>계정</h4>

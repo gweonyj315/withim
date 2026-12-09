@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useCallback, t
 import { BMAP } from "./lib/bible";
 
 export type Mode = "qt" | "pray" | "cal" | "share";
+export type Side = "left" | "right";
 export type QtView = "list" | "map" | "time";
 export type PaneTarget = { ref: string; book: string; owner?: string | null } | null;
 
@@ -17,6 +18,7 @@ type UI = {
   sbHide: boolean; toggleSide: () => void;
   pane: PaneTarget; openPane: (t: PaneTarget) => void; closePane: () => void; paneOpen: boolean; setPaneOpen: (b: boolean) => void;
   qbOpen: boolean; setQbOpen: (b: boolean) => void;
+  bpSide: Side; qbSide: Side; setSides: (bp: Side, qb: Side) => void;
   mapRef: { ref: string; book: string; entry?: string } | null; showMap: (ref: string, book: string, entry?: string) => void;
   toast: (m: string) => void;
   openId: string | null; setOpenId: (id: string | null) => void;
@@ -58,7 +60,22 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => { document.body.classList.toggle("sb-hide", sbHide); }, [sbHide]);
-  useEffect(() => { const c = document.body.classList; c.toggle("bp-open", paneOpen); c.toggle("qb-open", qbOpen); c.toggle("rp-open", paneOpen || qbOpen); }, [paneOpen, qbOpen]);
+  // 말씀·QT책 창 위치(왼쪽/오른쪽): 같은 쪽이면 말씀이 바깥쪽
+  const sideOf = (k: string): Side => (ls.get(k) === "left" ? "left" : "right");
+  const [bpSide, setBpSide] = useState<Side>(() => sideOf("qt-bpside"));
+  const [qbSide, setQbSide] = useState<Side>(() => sideOf("qt-qbside"));
+  const setSides = useCallback((bp: Side, qb: Side) => { setBpSide(bp); setQbSide(qb); ls.set("qt-bpside", bp); ls.set("qt-qbside", qb); }, []);
+  useEffect(() => {
+    const b = document.body, c = b.classList; c.toggle("bp-open", paneOpen); c.toggle("qb-open", qbOpen); c.toggle("rp-open", paneOpen || qbOpen);
+    c.toggle("bp-left", bpSide === "left"); c.toggle("qb-left", qbSide === "left");
+    const L: string[] = [], R: string[] = [];
+    if (paneOpen) (bpSide === "left" ? L : R).push("var(--bpw)");
+    if (qbOpen) (qbSide === "left" ? L : R).push("var(--qbw)");
+    const sum = (a: string[]) => (a.length ? "calc(" + a.join(" + ") + ")" : "0px");
+    b.style.setProperty("--lw", sum(L)); b.style.setProperty("--rw", sum(R));
+    b.style.setProperty("--qb-off", paneOpen && bpSide === qbSide ? "var(--bpw)" : "0px");
+    window.dispatchEvent(new Event("resize"));
+  }, [paneOpen, qbOpen, bpSide, qbSide]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 2600); return () => clearTimeout(t); }, [msg]);
   useEffect(() => {
     const mq = typeof window.matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)");
@@ -77,8 +94,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const setOpenId = useCallback((id: string | null) => { setOpenIdS(id); if (id) ls.set("qt-open", id); else try { localStorage.removeItem("qt-open"); } catch (e) { /* */ } }, []);
   const setEditing = useCallback((id: string, on: boolean) => setEd((e) => { const n = { ...e }; if (on) n[id] = true; else delete n[id]; return n; }), []);
 
-  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
-    [mode, qtView, book, query, theme, sbHide, pane, paneOpen, qbOpen, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
+  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, bpSide, qbSide, setSides, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
+    [mode, qtView, book, query, theme, sbHide, pane, paneOpen, qbOpen, bpSide, qbSide, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
   return <Ctx.Provider value={v}>{children}{msg && <div className="toast" role="status">{msg}</div>}</Ctx.Provider>;
 }
 
