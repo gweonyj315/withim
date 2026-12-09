@@ -12,6 +12,8 @@ const PrayView = lazy(() => import("./views/PrayView"));
 const CalView = lazy(() => import("./views/CalView"));
 const ShareView = lazy(() => import("./views/ShareView"));
 const Settings = lazy(() => import("./views/Settings"));
+const QtBookPane = lazy(() => import("./components/QtBookPane"));
+import { QtBookFab } from "./components/QtBookFab";
 
 const MODES: [Mode, string, JSX.Element][] = [["qt", "말씀노트", Icon.book], ["pray", "기도노트", Icon.pray], ["cal", "달력", Icon.cal], ["share", "나눔", Icon.share]];
 
@@ -53,8 +55,10 @@ function Shell() {
       <main className="main" id="main"><Suspense fallback={<p className="sub">불러오는 중…</p>}>{view}</Suspense></main>
     </div>
     <nav className="tabbar" aria-label="메뉴">{MODES.map(([m, l, ic]) => <button key={m} aria-current={ui.mode === m ? "page" : undefined} onClick={() => ui.setMode(m)}>{ic}<span>{l}</span>{m === "share" && badge > 0 && <span className="dot" />}</button>)}</nav>
+    <QtBookFab />
     <BibleFab />
     <BiblePane />
+    {ui.qbOpen && <Suspense fallback={<aside className="bpane qbpane" aria-label="QT책"><div className="qbempty"><div className="qbspin" aria-hidden="true" /><p>QT책 보기를 준비하는 중이에요…</p></div></aside>}><QtBookPane /></Suspense>}
     <Lightbox />
     {picker && <BookPicker onClose={() => setPicker(false)} />}
     {ui.settingsOpen && <Suspense fallback={null}><Settings onClose={() => ui.setSettingsOpen(false)} /></Suspense>}

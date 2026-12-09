@@ -16,6 +16,7 @@ type UI = {
   theme: "light" | "dark"; toggleTheme: () => void;
   sbHide: boolean; toggleSide: () => void;
   pane: PaneTarget; openPane: (t: PaneTarget) => void; closePane: () => void; paneOpen: boolean; setPaneOpen: (b: boolean) => void;
+  qbOpen: boolean; setQbOpen: (b: boolean) => void;
   mapRef: { ref: string; book: string; entry?: string } | null; showMap: (ref: string, book: string, entry?: string) => void;
   toast: (m: string) => void;
   openId: string | null; setOpenId: (id: string | null) => void;
@@ -42,7 +43,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState(effTheme());
   const [sbHide, setSb] = useState(ls.get("qt-sbhide") === "1");
   const [pane, setPane] = useState<PaneTarget>(null);
-  const [paneOpen, setPaneOpen] = useState(false);
+  const [paneOpen, setPaneOpenS] = useState(false);
+  const [qbOpen, setQbOpenS] = useState(false); // QT책(PDF) 창: 말씀 창과 같은 자리라 하나만 열림
+  const setPaneOpen = useCallback((b: boolean) => { setPaneOpenS(b); if (b) setQbOpenS(false); }, []);
+  const setQbOpen = useCallback((b: boolean) => { setQbOpenS(b); if (b) setPaneOpenS(false); }, []);
   const [mapRef, setMapRef] = useState<UI["mapRef"]>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openId, setOpenIdS] = useState<string | null>(ls.get("qt-open"));
@@ -52,7 +56,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => { document.body.classList.toggle("sb-hide", sbHide); }, [sbHide]);
-  useEffect(() => { document.body.classList.toggle("bp-open", paneOpen); }, [paneOpen]);
+  useEffect(() => { document.body.classList.toggle("bp-open", paneOpen || qbOpen); }, [paneOpen, qbOpen]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 2600); return () => clearTimeout(t); }, [msg]);
   useEffect(() => {
     const mq = typeof window.matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)");
@@ -65,14 +69,14 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const setBook = useCallback((b: string) => { setBookS(b); ls.set("qt-book", b); }, []);
   const toggleTheme = useCallback(() => { const n = effTheme() === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", n); ls.set("qt-theme", n); setTheme(n); }, []);
   const toggleSide = useCallback(() => setSb((v) => { ls.set("qt-sbhide", v ? "0" : "1"); return !v; }), []);
-  const openPane = useCallback((t: PaneTarget) => { setPane(t); setPaneOpen(true); }, []);
-  const closePane = useCallback(() => setPaneOpen(false), []);
+  const openPane = useCallback((t: PaneTarget) => { setPane(t); setPaneOpen(true); }, [setPaneOpen]);
+  const closePane = useCallback(() => setPaneOpenS(false), []);
   const showMap = useCallback((ref: string, b: string, entry?: string) => { setMapRef({ ref, book: b, entry }); if (BMAP[b]) { setBookS(b); ls.set("qt-book", b); } setModeS("qt"); setQtViewS("map"); ls.set("qt-view", "map"); window.scrollTo({ top: 0 }); }, []);
   const setOpenId = useCallback((id: string | null) => { setOpenIdS(id); if (id) ls.set("qt-open", id); else try { localStorage.removeItem("qt-open"); } catch (e) { /* */ } }, []);
   const setEditing = useCallback((id: string, on: boolean) => setEd((e) => { const n = { ...e }; if (on) n[id] = true; else delete n[id]; return n; }), []);
 
-  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
-    [mode, qtView, book, query, theme, sbHide, pane, paneOpen, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
+  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
+    [mode, qtView, book, query, theme, sbHide, pane, paneOpen, qbOpen, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
   return <Ctx.Provider value={v}>{children}{msg && <div className="toast" role="status">{msg}</div>}</Ctx.Provider>;
 }
 

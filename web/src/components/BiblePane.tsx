@@ -13,7 +13,7 @@ function bpwMax() { const sbw = parseFloat(getComputedStyle(document.documentEle
 function applyBpw(w: number | null) { if (w == null) { document.documentElement.style.removeProperty("--bpw"); return; } document.documentElement.style.setProperty("--bpw", Math.round(Math.max(BPW_MIN, Math.min(bpwMax(), w))) + "px"); }
 try { const w = parseFloat(localStorage.getItem("qt-bpw") || ""); if (w > 0) applyBpw(w); } catch (e) { /* */ }
 function curBpw() { return document.querySelector(".bpane")?.getBoundingClientRect().width || 400; }
-function PaneGrip() {
+export function PaneGrip() {
   const save = () => { try { localStorage.setItem("qt-bpw", String(Math.round(curBpw()))); } catch (e) { /* */ } };
   function down(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return; e.preventDefault(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); document.body.classList.add("bp-drag");
