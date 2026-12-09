@@ -139,7 +139,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       <section className="setsec"><h4>계정</h4>
         <label className="f" htmlFor="st-pw">새 비밀번호</label>
         <div className="row"><input id="st-pw" type="password" minLength={6} autoComplete="new-password" placeholder="6자 이상" value={pw} onChange={(e) => setPw(e.target.value)} /><button className="btn" onClick={changePw}>비밀번호 바꾸기</button></div>
-        <div className="row">{a.role === "admin" && <a className="btn primary" href="../admin.html">관리자 페이지</a>}<button className="btn danger" onClick={() => signOut()}>로그아웃</button></div>
+        <div className="row">{a.role === "admin" && <a className="btn primary" href="../admin.html?from=v2">관리자 페이지</a>}<button className="btn danger" onClick={() => signOut()}>로그아웃</button></div>
         <p className="setmsg" aria-live="polite">{accMsg}</p>
       </section>
 

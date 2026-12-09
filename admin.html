@@ -76,7 +76,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:v
 .center{max-width:380px;margin:80px auto;text-align:center}
 </style>
 </head><body>
-<header class="top"><div class="in"><span class="brand">말씀노트<small>관리자</small></span><span class="sp"></span><a class="btn" href="./">말씀노트로</a></div></header>
+<header class="top"><div class="in"><span class="brand">말씀노트<small>관리자</small></span><span class="sp"></span><a class="btn" id="backlink" href="./">말씀노트로</a></div></header>
 <main id="main"><div class="center">불러오는 중…</div></main>
 <div class="toast" id="toast" hidden></div>
 <script src="vendor/supabase.min.js"></script>
@@ -174,6 +174,15 @@ function act(a,id,b){var n=nameOf(id);
   await load();
   var t=0;sb.channel("adm").on("postgres_changes",{event:"*",schema:"public",table:"accounts"},function(){clearTimeout(t);t=setTimeout(function(){if(!document.querySelector(".btn.armed")&&document.activeElement.id!=="s-notice")load();},500);}).subscribe();
 })();
+})();
+</script>
+<script>
+(function(){
+  var fromV2=/[?&]from=v2\b/.test(location.search)||/\/v2\//.test(document.referrer||"");
+  try{ if(fromV2) sessionStorage.setItem("mn-admin-back","v2/"); }catch(e){}
+  var back="./"; try{ back=sessionStorage.getItem("mn-admin-back")||"./"; }catch(e){}
+  function fix(){ document.querySelectorAll('a[href="./"]').forEach(function(a){ a.setAttribute("href",back); }); }
+  fix(); new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 </body></html>
