@@ -6,7 +6,7 @@ import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { sb, DEMO, session, table, useTable, rid, type Doc } from "../lib/db";
 import { useUI, Icon } from "../ui";
-import { PaneGrip } from "./BiblePane";
+import { PaneGrip } from "./PaneGrip";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const BUCKET = "qtbooks";
@@ -84,7 +84,7 @@ export default function QtBookPane() {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape" && document.activeElement?.closest(".qbpane")) ui.setQbOpen(false); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, []);
   if (!ui.qbOpen) return null;
   const it = items.find((x) => x.id === cur) || null;
-  return (<aside className="bpane qbpane" aria-label="QT책"><PaneGrip />
+  return (<aside className="bpane qbpane" aria-label="QT책"><PaneGrip v="--qbw" k="qt-qbw" label="QT책 창" />
     <div className="bphead">
       <div className="bpt"><b>QT책</b>
         {items.length > 1 && !manage ? <select className="qbsel" aria-label="볼 QT책 고르기" value={cur || ""} onChange={(e) => pick(e.target.value)}>{items.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select>

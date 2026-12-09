@@ -44,9 +44,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [sbHide, setSb] = useState(ls.get("qt-sbhide") === "1");
   const [pane, setPane] = useState<PaneTarget>(null);
   const [paneOpen, setPaneOpenS] = useState(false);
-  const [qbOpen, setQbOpenS] = useState(false); // QT책(PDF) 창: 말씀 창과 같은 자리라 하나만 열림
-  const setPaneOpen = useCallback((b: boolean) => { setPaneOpenS(b); if (b) setQbOpenS(false); }, []);
-  const setQbOpen = useCallback((b: boolean) => { setQbOpenS(b); if (b) setPaneOpenS(false); }, []);
+  const [qbOpen, setQbOpenS] = useState(false); // QT책(PDF) 창: 넓은 화면에선 말씀 창 왼쪽에 나란히
+  // 넓은 화면에서는 두 창을 나란히(말씀이 가장 오른쪽), 휴대폰에서는 하나씩
+  const narrow = () => typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches;
+  const setPaneOpen = useCallback((b: boolean) => { setPaneOpenS(b); if (b && narrow()) setQbOpenS(false); }, []);
+  const setQbOpen = useCallback((b: boolean) => { setQbOpenS(b); if (b && narrow()) setPaneOpenS(false); }, []);
   const [mapRef, setMapRef] = useState<UI["mapRef"]>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openId, setOpenIdS] = useState<string | null>(ls.get("qt-open"));
@@ -56,7 +58,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => { document.body.classList.toggle("sb-hide", sbHide); }, [sbHide]);
-  useEffect(() => { document.body.classList.toggle("bp-open", paneOpen || qbOpen); }, [paneOpen, qbOpen]);
+  useEffect(() => { const c = document.body.classList; c.toggle("bp-open", paneOpen); c.toggle("qb-open", qbOpen); c.toggle("rp-open", paneOpen || qbOpen); }, [paneOpen, qbOpen]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 2600); return () => clearTimeout(t); }, [msg]);
   useEffect(() => {
     const mq = typeof window.matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)");

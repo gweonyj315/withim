@@ -788,3 +788,25 @@ body.bp-drag .qbfab{transition:none}
 }
 .qbbody{position:relative}
 @media (max-width:760px){.qbbar{flex-wrap:nowrap;gap:4px;padding:8px 10px}.qbpg input{width:44px}.qbzoom{display:none}.qbbar .btn.sm{padding:4px 9px;font-size:12.5px}}
+
+/* ---------- 오른쪽 창 두 개 나란히: [본문][QT책][말씀] ---------- */
+:root{--qbw:clamp(320px,28vw,440px)}
+body{--rbw:0px}
+body.bp-open{--rbw:var(--bpw)}
+body.qb-open{--rbw:var(--qbw)}
+body.bp-open.qb-open{--rbw:calc(var(--bpw) + var(--qbw))}
+body.rp-open .shell{padding-left:var(--sbw);padding-right:var(--rbw);transition:padding .22s ease}
+body.sb-hide.rp-open .shell{padding-left:0}
+@media (min-width:1180px){body.rp-open .top-in,body.rp-open .main{max-width:none}}
+@media (max-width:1179px){body.rp-open .shell{padding-right:0}}
+@media (max-width:760px){body.rp-open .shell{padding-left:0}}
+.bpane.qbpane{right:0;width:var(--qbw);z-index:34}
+body.bp-open .bpane.qbpane{right:var(--bpw)}
+body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab{left:auto;right:calc(var(--rbw) + 22px)}
+body .qbfab,body.bp-open .qbfab{right:calc(var(--rbw) + 22px)}
+body.bp-drag .bpane{transition:none}
+@media (max-width:760px){
+  .bpane.qbpane,body.bp-open .bpane.qbpane{right:0;left:0;width:100%}
+  body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,body .qbfab,body.bp-open .qbfab{right:16px}
+  body.rp-open .bpfab,body.rp-open .qbfab{display:none}
+}

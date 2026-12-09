@@ -14,6 +14,7 @@ const ShareView = lazy(() => import("./views/ShareView"));
 const Settings = lazy(() => import("./views/Settings"));
 const QtBookPane = lazy(() => import("./components/QtBookPane"));
 import { QtBookFab } from "./components/QtBookFab";
+import "./components/PaneGrip";
 
 const MODES: [Mode, string, JSX.Element][] = [["qt", "말씀노트", Icon.book], ["pray", "기도노트", Icon.pray], ["cal", "달력", Icon.cal], ["share", "나눔", Icon.share]];
 

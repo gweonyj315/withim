@@ -7,28 +7,7 @@ import { useUI, Icon, ls, today } from "../ui";
 import { mineQT } from "../views/QtView";
 
 /* 오른쪽 말씀 창: 개역한글(앱 안 본문) · 개역개정(대한성서공회 새 창) · NIV·NKJV(API.Bible, Supabase 함수 bible) */
-/* 말씀 창 너비: 경계선을 끌어서 조절, 저장해 둠 */
-const BPW_MIN = 300;
-function bpwMax() { const sbw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sbw")) || 0; return Math.max(BPW_MIN, Math.min(window.innerWidth * 0.72, window.innerWidth - sbw - 360)); }
-function applyBpw(w: number | null) { if (w == null) { document.documentElement.style.removeProperty("--bpw"); return; } document.documentElement.style.setProperty("--bpw", Math.round(Math.max(BPW_MIN, Math.min(bpwMax(), w))) + "px"); }
-try { const w = parseFloat(localStorage.getItem("qt-bpw") || ""); if (w > 0) applyBpw(w); } catch (e) { /* */ }
-function curBpw() { return document.querySelector(".bpane")?.getBoundingClientRect().width || 400; }
-export function PaneGrip() {
-  const save = () => { try { localStorage.setItem("qt-bpw", String(Math.round(curBpw()))); } catch (e) { /* */ } };
-  function down(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return; e.preventDefault(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); document.body.classList.add("bp-drag");
-    const move = (ev: PointerEvent) => applyBpw(window.innerWidth - ev.clientX);
-    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); document.body.classList.remove("bp-drag"); save(); window.dispatchEvent(new Event("resize")); };
-    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-  }
-  function key(e: React.KeyboardEvent) {
-    const d = e.key === "ArrowLeft" ? 32 : e.key === "ArrowRight" ? -32 : 0; if (!d) return; e.preventDefault(); applyBpw(curBpw() + d); save(); window.dispatchEvent(new Event("resize"));
-  }
-  return <div className="bpgrip" role="separator" aria-orientation="vertical" aria-label="말씀 창 너비 조절 (좌우 화살표 키로도 조절)" tabIndex={0} title="끌어서 너비 조절 · 두 번 누르면 기본 너비"
-    onPointerDown={down} onKeyDown={key} onDoubleClick={() => { applyBpw(null); try { localStorage.removeItem("qt-bpw"); } catch (e) { /* */ } window.dispatchEvent(new Event("resize")); }}>
-    <span className="bparrows" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" /></svg></span>
-  </div>;
-}
+import { PaneGrip } from "./PaneGrip";
 
 type ApiBible = { id: string; abbr: string; name: string };
 let apiList: Promise<ApiBible[]> | null = null;
@@ -114,11 +93,11 @@ export default function BiblePane() {
   }, [rg, ver, ui.paneOpen]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape" && ui.paneOpen && document.activeElement?.closest(".bpane")) ui.closePane(); }; document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [ui.paneOpen]);
   if (!ui.paneOpen) return null;
-  if (!rg) return (<aside className="bpane" aria-label="말씀 본문"><PaneGrip /><div className="bphead"><div className="bpt"><b>말씀 창</b></div><button className="bpbtn" onClick={ui.closePane} aria-label="닫기">×</button></div><p className="bpmsg" style={{ padding: "0 18px" }}>책 이름과 장을 함께 적으면 본문을 볼 수 있어요. 예: 사사기 12:1~15</p></aside>);
+  if (!rg) return (<aside className="bpane" aria-label="말씀 본문"><PaneGrip v="--bpw" k="qt-bpw" label="말씀 창" /><div className="bphead"><div className="bpt"><b>말씀 창</b></div><button className="bpbtn" onClick={ui.closePane} aria-label="닫기">×</button></div><p className="bpmsg" style={{ padding: "0 18px" }}>책 이름과 장을 함께 적으면 본문을 볼 수 있어요. 예: 사사기 12:1~15</p></aside>);
   const bk = BMAP[rg.book];
   const step = (d: number) => { const c = d > 0 ? rg.c2 + 1 : rg.c1 - 1; if (c < 1 || c > bk.ch) return; setRg({ book: rg.book, c1: c, c2: c, segs: rg.segs }); };
   const pick = (v: string) => { setVer(v); ls.set("qt-bpver3", v); };
-  return (<aside className="bpane" aria-label="말씀 본문"><PaneGrip />
+  return (<aside className="bpane" aria-label="말씀 본문"><PaneGrip v="--bpw" k="qt-bpw" label="말씀 창" />
     <div className="bphead">
       <div className="bpt"><b>{bk.name} {rg.c1 === rg.c2 ? rg.c1 + unitOf(rg.book) : rg.c1 + "~" + rg.c2 + unitOf(rg.book)}</b>
         <div className="bptabs" role="tablist" aria-label="번역 고르기">

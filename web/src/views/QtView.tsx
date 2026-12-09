@@ -219,7 +219,7 @@ export default function QtView() {
   function newEntry(kind: "qt" | "sermon") {
     const id = rid(20); let last: Doc | null = null;
     if (kind === "sermon") mine.forEach((x) => { if (isSerm(x) && (!last || String(x.createdAt || "") > String(last.createdAt || ""))) last = x; });
-    const e = { id, uid: session.me, kind, book: ui.book, title: "", date: today(), ref: kind === "sermon" || ui.book === "bible" ? "" : BMAP[ui.book].name + " ", summary: "", preacher: (last as Doc | null)?.preacher || "", service: (last as Doc | null)?.service || "", blocks: kind === "qt" ? [{ id: "b" + Date.now().toString(36), type: "word", text: "" }] : [], createdAt: new Date().toISOString() };
+    const e = { id, uid: session.me, kind, book: ui.book, title: "", date: today(), ref: kind === "sermon" || ui.book === "bible" ? "" : BMAP[ui.book].name + " ", summary: "", preacher: (last as Doc | null)?.preacher || "", service: (last as Doc | null)?.service || "", blocks: [], createdAt: new Date().toISOString() };
     table("entries").set(id, payload(e as Doc)).catch(() => ui.toast("저장하지 못했어요"));
     if (kf !== "all" && kf !== kind) setK("all");
     ui.setEditing(id, true); ui.setFocusEntry(id);
