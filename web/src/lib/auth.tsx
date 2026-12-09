@@ -138,7 +138,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <div className="gate">
       <div className="gate-box">
-        <div className="gate-logo"><span>말씀노트</span><small>QT · 기도 · 나눔</small></div>
+        <div className="gate-logo"><span>WITHIM</span><small>QT · 기도 · 나눔</small></div>
         {body}
         <p className="gate-v2">새 버전 미리보기 · <a href="../">예전 화면으로</a></p>
       </div>

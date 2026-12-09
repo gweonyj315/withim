@@ -10,7 +10,7 @@ function cleanDoc(o: Record<string, any>) { const c: Record<string, any> = {}; f
 type Backup = { exportedAt: string; profile: any; mottos: Record<string, string>; entries: any[]; prayers: any[] };
 function parseBackup(text: string): Backup {
   let o: any; try { o = JSON.parse(text); } catch (e) { throw new Error("JSON 파일이 아니에요. 「전체 백업(.json)」으로 받은 파일을 골라 주세요."); }
-  if (!o || typeof o !== "object" || (o.app && o.app !== "말씀노트") || (!Array.isArray(o.entries) && !Array.isArray(o.prayers))) throw new Error("말씀노트 백업 파일이 아니에요.");
+  if (!o || typeof o !== "object" || (o.app && o.app !== "말씀노트" && o.app !== "WITHIM") || (!Array.isArray(o.entries) && !Array.isArray(o.prayers))) throw new Error("말씀노트 백업 파일이 아니에요.");
   return { exportedAt: o.exportedAt || "", profile: o.profile && typeof o.profile === "object" ? o.profile : null, mottos: o.mottos && typeof o.mottos === "object" ? o.mottos : {},
     entries: (o.entries || []).filter((e: any) => e && typeof e === "object"), prayers: (o.prayers || []).filter((p: any) => p && typeof p === "object") };
 }
@@ -90,11 +90,11 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       if (kind === "json") {
         const m = meta.find((x) => x.id === "motto"); const mottos = m ? { qt: m.qt || "", text: m.text || "", share: m.share || "" } : {};
         const clean = (o: Doc) => { const c: any = {}; for (const k in o) if (k.charAt(0) !== "_") c[k] = o[k]; return c; };
-        download("말씀노트-백업-" + d + ".json", JSON.stringify({ app: "말씀노트", format: 1, exportedAt: new Date().toISOString(), profile: { role: prof.role || "", bio: prof.bio || "" }, mottos, entries: myE.map(clean), prayers: myP.map(clean) }, null, 2), "application/json");
+        download("WITHIM-백업-" + d + ".json", JSON.stringify({ app: "WITHIM", format: 1, exportedAt: new Date().toISOString(), profile: { role: prof.role || "", bio: prof.bio || "" }, mottos, entries: myE.map(clean), prayers: myP.map(clean) }, null, 2), "application/json");
       } else {
-        const line = "\n\n━━━━━━━━━━━━━━\n\n"; let t = "말씀노트 백업 · " + fmtDate(d) + "\n말씀노트 " + myE.length + "개 · 기도 " + myP.length + "개";
+        const line = "\n\n━━━━━━━━━━━━━━\n\n"; let t = "WITHIM 백업 · " + fmtDate(d) + "\n말씀노트 " + myE.length + "개 · 기도 " + myP.length + "개";
         if (myE.length) t += line + "■ 말씀노트\n\n" + myE.map(entryText).join(line); if (myP.length) t += line + "■ 기도노트\n\n" + myP.map(prayerText).join(line);
-        download("말씀노트-" + d + ".txt", t + "\n", "text/plain");
+        download("WITHIM-" + d + ".txt", t + "\n", "text/plain");
       }
       setBkMsg("파일을 내려받았어요.");
     } catch (e) { setBkMsg("백업 파일을 만들지 못했어요."); }

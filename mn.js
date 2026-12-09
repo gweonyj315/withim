@@ -217,7 +217,7 @@
   function parseBackup(text) {
     var o;
     try { o = JSON.parse(text); } catch (e) { throw new Error("JSON 파일이 아니에요. 「전체 백업(.json)」으로 받은 파일을 골라 주세요."); }
-    if (!o || typeof o !== "object" || (o.app && o.app !== "말씀노트") || (!Array.isArray(o.entries) && !Array.isArray(o.prayers)))
+    if (!o || typeof o !== "object" || (o.app && o.app !== "말씀노트" && o.app !== "WITHIM") || (!Array.isArray(o.entries) && !Array.isArray(o.prayers)))
       throw new Error("말씀노트 백업 파일이 아니에요.");
     return {
       exportedAt: o.exportedAt || "",
@@ -358,7 +358,7 @@
   var gate = document.getElementById("mngate"), box = document.getElementById("mnbox");
   function show(html) { gate.hidden = false; box.innerHTML = html; }
   function notice() { var n = MN.settings.notice; return n ? '<p class="mnnotice">' + esc(n) + '</p>' : ""; }
-  var HEAD = '<div class="mnlogo"><span class="mnmark">말씀노트</span><small>QT · 기도 · 나눔</small></div>';
+  var HEAD = '<div class="mnlogo"><span class="mnmark">WITHIM</span><small>QT · 기도 · 나눔</small></div>';
   function redirect() { return location.origin + location.pathname; }
 
   function viewLogin(msg, email) {

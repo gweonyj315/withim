@@ -33,12 +33,12 @@ function Shell() {
   useEffect(() => { setNrefResolver((id) => entries.some((e) => e.id === id)); }, [entries]);
   // 말씀 창이 열려 있으면 펼친 기록의 본문으로 따라감
   useEffect(() => { if (!ui.paneOpen || !ui.openId) return; const e = entries.find((x) => x.id === ui.openId); if (e && refRange(e.ref, e.book) && ui.pane?.owner !== e.id) ui.openPane({ ref: e.ref, book: e.book, owner: e.id }); }, [ui.openId]);
-  useEffect(() => { document.title = { qt: "말씀노트", pray: "기도노트", cal: "달력", share: "나눔" }[ui.mode] + " · 말씀노트"; }, [ui.mode]);
+  useEffect(() => { document.title = { qt: "말씀노트", pray: "기도노트", cal: "달력", share: "나눔" }[ui.mode] + " · WITHIM"; }, [ui.mode]);
   const me = session.me, myName = auth.account?.display_name || nameOf(me);
   const view = ui.mode === "pray" ? <PrayView /> : ui.mode === "cal" ? <CalView /> : ui.mode === "share" ? <ShareView /> : <QtView />;
   return (<>
     <nav className="side" aria-label="메뉴">
-      <div className="side-brand"><Avatar name="말" /><div><b>말씀노트</b><small>QT · 기도 · 나눔</small></div></div>
+      <div className="side-brand"><Avatar name="말" /><div><b>WITHIM</b><small>QT · 기도 · 나눔</small></div></div>
       <div className="nav">{MODES.map(([m, l, ic]) => <button key={m} aria-current={ui.mode === m ? "page" : undefined} onClick={() => ui.setMode(m)}>{ic}<span>{l}</span>{m === "share" && badge > 0 && <span className="badge">{badge > 99 ? "99+" : badge}</span>}</button>)}</div>
       <div className="side-foot">
         <button className="who" onClick={() => ui.setSettingsOpen(true)} aria-label="내 프로필과 설정"><Avatar name={myName} color={colorOf(me)} /><span>{myName}<small>프로필 · 설정</small></span></button>
