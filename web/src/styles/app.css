@@ -810,3 +810,7 @@ body.bp-drag .bpane{transition:none}
   body .bpfab,body.bp-open .bpfab,body.sb-hide .bpfab,body.sb-hide.bp-open .bpfab,body .qbfab,body.bp-open .qbfab{right:16px}
   body.rp-open .bpfab,body.rp-open .qbfab{display:none}
 }
+
+/* 말씀 보기 버튼도 QT책 버튼처럼: 닫혀 있으면 흰색, 열려 있으면 색칠 */
+.bpfab{background:var(--paper);color:var(--accent);border:1.5px solid var(--accent);box-shadow:0 6px 18px rgba(20,60,55,.22)}
+.bpfab.on{background:var(--accent);color:var(--accent-ink)}
