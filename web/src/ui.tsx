@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { BMAP } from "./lib/bible";
-import { injectPalettes, applyPalette, isPal, type PalKey } from "./lib/palettes";
+import { injectPalettes, applyPalette, isPal, isHex, type PalKey } from "./lib/palettes";
 injectPalettes();
 
 export type Mode = "qt" | "pray" | "cal" | "share";
@@ -20,6 +20,7 @@ type UI = {
   theme: "light" | "dark"; toggleTheme: () => void;
   themeMode: ThemeMode; setThemeMode: (m: ThemeMode) => void;
   palette: PalKey; setPalette: (p: PalKey) => void;
+  palColor: string; setPalColor: (c: string) => void;
   sbHide: boolean; toggleSide: () => void;
   pane: PaneTarget; openPane: (t: PaneTarget) => void; closePane: () => void; paneOpen: boolean; setPaneOpen: (b: boolean) => void;
   qbOpen: boolean; setQbOpen: (b: boolean) => void;
@@ -50,6 +51,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState(effTheme());
   const [themeMode, setThemeModeS] = useState<ThemeMode>(() => { const t = ls.get("qt-theme"); return t === "light" || t === "dark" ? t : "system"; });
   const [palette, setPaletteS] = useState<PalKey>(() => { const p = ls.get("qt-palette"); return isPal(p) ? p : "teal"; });
+  const [palColor, setPalColorS] = useState<string>(() => { const c = ls.get("qt-palette-color"); return isHex(c) ? c : "#3f6fb5"; });
   const [sbHide, setSb] = useState(ls.get("qt-sbhide") === "1");
   const [pane, setPane] = useState<PaneTarget>(null);
   const [paneOpen, setPaneOpenS] = useState(false);
@@ -100,7 +102,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   }, []);
   const toggleTheme = useCallback(() => setThemeMode(effTheme() === "dark" ? "light" : "dark"), [setThemeMode]);
   const setPalette = useCallback((p: PalKey) => { setPaletteS(p); ls.set("qt-palette", p); }, []);
-  useEffect(() => { applyPalette(palette, theme === "dark"); }, [palette, theme]);
+  const setPalColor = useCallback((c: string) => { if (!isHex(c)) return; setPalColorS(c); ls.set("qt-palette-color", c); }, []);
+  useEffect(() => { applyPalette(palette, theme === "dark", palColor); }, [palette, theme, palColor]);
   const toggleSide = useCallback(() => setSb((v) => { ls.set("qt-sbhide", v ? "0" : "1"); return !v; }), []);
   const openPane = useCallback((t: PaneTarget) => { setPane(t); setPaneOpen(true); }, [setPaneOpen]);
   const closePane = useCallback(() => setPaneOpenS(false), []);
@@ -108,8 +111,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const setOpenId = useCallback((id: string | null) => { setOpenIdS(id); if (id) ls.set("qt-open", id); else try { localStorage.removeItem("qt-open"); } catch (e) { /* */ } }, []);
   const setEditing = useCallback((id: string, on: boolean) => setEd((e) => { const n = { ...e }; if (on) n[id] = true; else delete n[id]; return n; }), []);
 
-  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, themeMode, setThemeMode, palette, setPalette, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, bpSide, qbSide, setSides, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
-    [mode, qtView, book, query, theme, themeMode, palette, sbHide, pane, paneOpen, qbOpen, bpSide, qbSide, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
+  const v = useMemo<UI>(() => ({ mode, setMode, qtView, setQtView, book, setBook, query, setQuery, theme, toggleTheme, themeMode, setThemeMode, palette, setPalette, palColor, setPalColor, sbHide, toggleSide, pane, openPane, closePane, paneOpen, setPaneOpen, qbOpen, setQbOpen, bpSide, qbSide, setSides, mapRef, showMap, toast: setMsg, openId, setOpenId, editing, setEditing, focusEntry, setFocusEntry, profileOpen, setProfileOpen, settingsOpen, setSettingsOpen }),
+    [mode, qtView, book, query, theme, themeMode, palette, palColor, sbHide, pane, paneOpen, qbOpen, bpSide, qbSide, mapRef, openId, editing, focusEntry, profileOpen, settingsOpen]);
   return <Ctx.Provider value={v}>{children}{msg && <div className="toast" role="status">{msg}</div>}</Ctx.Provider>;
 }
 

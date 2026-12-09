@@ -1,6 +1,6 @@
 // 색감 테마: 밝은/어두운 모드와 따로 고르는 사이트 전체 색
 // 청록은 app.css의 기본값이라 따로 덮지 않는다
-export type PalKey = "teal" | "ocean" | "forest" | "grape" | "sunset" | "rose" | "wheat" | "ink";
+export type PalKey = "teal" | "ocean" | "forest" | "grape" | "sunset" | "rose" | "wheat" | "ink" | "custom";
 type Vars = Record<string, string>;
 export const PALETTES: { key: PalKey; name: string; desc: string; l: Vars; d: Vars }[] = [
 {
@@ -220,23 +220,69 @@ export const PALETTES: { key: PalKey; name: string; desc: string; l: Vars; d: Va
 }
 }
 ];
-export const PAL_KEYS = PALETTES.map((p) => p.key);
+export const PAL_KEYS = [...PALETTES.map((p) => p.key), "custom"];
 export function isPal(v: unknown): v is PalKey { return typeof v === "string" && (PAL_KEYS as string[]).includes(v); }
+export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+/* ── 색 계산 ── */
+export function hexToRgb(h: string): [number, number, number] { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+export function rgbToHex(r: number, g: number, b: number) { return "#" + [r, g, b].map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join(""); }
+export function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return [h, s, l];
+}
+export function hsl(h: number, s: number, l: number) {
+  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return rgbToHex(f(0) * 255, f(8) * 255, f(4) * 255);
+}
+export function hsvToHex(h: number, s: number, v: number) { const f = (n: number) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return rgbToHex(f(5) * 255, f(3) * 255, f(1) * 255); }
+export function hexToHsv(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map((x) => x / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx];
+}
+function lum(hex: string) { return hexToRgb(hex).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0); }
+export function contrast(a: string, b: string) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+/* 고른 색 하나로 밝은·어두운 화면 색 전체를 만든다. 글자가 잘 읽히도록 강조색 밝기는 자동으로 맞춘다 */
+export function derive(hex: string): { l: Vars; d: Vars } {
+  const [h, s0, l0] = rgbToHsl(...hexToRgb(hex)); const s = Math.min(s0, 0.85), sb = Math.min(s0, 0.35);
+  const paper = hsl(h, sb * 0.9, 0.99);
+  let la = Math.min(l0, 0.46); while (la > 0.05 && contrast(hsl(h, s, la), paper) < 5.5) la -= 0.01;
+  const dpaper = hsl(h, sb * 0.4, 0.12); const sd = Math.min(s0, 0.75);
+  let ld = Math.max(l0, 0.62); while (ld < 0.95 && contrast(hsl(h, sd, ld), dpaper) < 7) ld += 0.01;
+  return {
+    l: { bg: hsl(h, sb * 0.55, 0.955), paper, raise: "#ffffff", line: hsl(h, sb * 0.45, 0.86), line2: hsl(h, sb * 0.45, 0.915),
+      accent: hsl(h, s, la), "accent-2": hsl(h, s, Math.min(la + 0.09, 0.6)), "accent-soft": hsl(h, Math.min(s0, 0.6) * 0.75, 0.925), "accent-ink": "#ffffff" },
+    d: { bg: hsl(h, sb * 0.4, 0.085), paper: dpaper, raise: hsl(h, sb * 0.4, 0.145), line: hsl(h, sb * 0.35, 0.21), line2: hsl(h, sb * 0.35, 0.165),
+      accent: hsl(h, sd, ld), "accent-2": hsl(h, sd, Math.min(ld + 0.08, 0.92)), "accent-soft": hsl(h, Math.min(s0, 0.6) * 0.5, 0.19), "accent-ink": hsl(h, 0.3, 0.08) },
+  };
+}
 
 const decl = (v: Vars) => Object.entries(v).map(([k, x]) => "--" + k + ":" + x).join(";");
+function block(key: string, p: { l: Vars; d: Vars }) {
+  const s = ':root[data-palette="' + key + '"]';
+  return s + "{" + decl(p.l) + "}" + s + '[data-theme="dark"]{' + decl(p.d) + "}" +
+    "@media (prefers-color-scheme: dark){" + s + ':not([data-theme="light"]){' + decl(p.d) + "}}";
+}
 let injected = false;
 export function injectPalettes() {
   if (injected || typeof document === "undefined") return; injected = true;
-  const css = PALETTES.filter((p) => p.key !== "teal").map((p) => {
-    const s = ':root[data-palette="' + p.key + '"]';
-    return s + "{" + decl(p.l) + "}" + s + '[data-theme="dark"]{' + decl(p.d) + "}" +
-      "@media (prefers-color-scheme: dark){" + s + ':not([data-theme="light"]){' + decl(p.d) + "}}";
-  }).join("\n");
+  const css = PALETTES.filter((p) => p.key !== "teal").map((p) => block(p.key, p)).join("\n");
   const el = document.createElement("style"); el.id = "palettes"; el.textContent = css; document.head.appendChild(el);
 }
-export function applyPalette(k: PalKey, dark: boolean) {
+export function colorsOf(k: PalKey, custom: string) { return k === "custom" ? derive(isHex(custom) ? custom : "#1f5f5b") : (PALETTES.find((x) => x.key === k) || PALETTES[0]); }
+export function applyPalette(k: PalKey, dark: boolean, custom: string) {
   const r = document.documentElement;
+  if (k === "custom") {
+    const css = block("custom", colorsOf(k, custom));
+    let el = document.getElementById("palette-custom"); if (!el) { el = document.createElement("style"); el.id = "palette-custom"; document.head.appendChild(el); }
+    if (el.textContent !== css) el.textContent = css;
+    try { localStorage.setItem("qt-palette-css", css); } catch (e) { /* */ }
+  }
   if (k === "teal") r.removeAttribute("data-palette"); else r.setAttribute("data-palette", k);
-  const p = PALETTES.find((x) => x.key === k) || PALETTES[0];
+  const p = colorsOf(k, custom);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", dark ? p.d.bg : p.l.accent);
 }
